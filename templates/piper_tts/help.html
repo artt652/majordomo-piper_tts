@@ -13,8 +13,8 @@
                 <li><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#dc3545;margin-right:3px;vertical-align:middle;"></span> <strong>красный</strong> — компонент недоступен.</li>
             </ul>
             <ul>
-                <li><strong>Подключен / Не подключен</strong> — в локальном режиме проверяет наличие <code>/usr/local/bin/piper</code>; в удалённом — доступность HTTP API по указанному адресу.</li>
-                <li><strong>Установлено / Установка / Не установлено</strong> — статус Piper на сервере. Отображается только на 64-битных системах в локальном режиме.</li>
+                <li><strong>Подключен / Не подключен</strong> — в локальном режиме проверяет наличие исполняемого файла из поля «Piper»; в удалённом — доступность HTTP API по указанному адресу.</li>
+                <li><strong>Установлено / Установка / Не установлено</strong> — статус Piper на сервере. Отображается в локальном режиме на платформах, для которых есть готовый движок.</li>
             </ul>
         </div>
     </div>
@@ -29,7 +29,7 @@
                 <dd>Указывает, как модуль будет запускать Piper: локально через бинарник или через HTTP API на удалённом сервере.</dd>
 
                 <dt>Локальный режим</dt>
-                <dd>Введите путь к исполняемому файлу Piper, например <code>/usr/local/bin/piper</code>. Если поле оставить пустым, подставится <code>/usr/local/bin/piper</code> автоматически.</dd>
+                <dd>Введите путь к исполняемому файлу Piper, например <code>/usr/local/bin/piper</code>. Если поле оставить пустым, подставится <code>/usr/local/bin/piper</code>, а после установки кнопкой «Установить Piper» — готовый движок <code>cms/piper_tts/bin/piper_cli</code>.</dd>
 
                 <dt>Удалённый режим</dt>
                 <dd>Введите IP-адрес или hostname сервера с HTTP API Piper, например <code>192.168.1.100:5000</code> или <code>piper.local</code>. Если порт не указан, по умолчанию используется <code>5000</code>. В этом режиме модуль отправляет POST-запросы на <code>http://адрес:порт/</code> с параметрами <code>text</code>, <code>voice</code> и <code>length_scale</code>.</dd>
@@ -53,7 +53,7 @@
                 <dd>Путь к папке, где хранятся голосовые модели (<code>.onnx</code> и <code>.onnx.json</code>).</dd>
 
                 <dt>Значение по умолчанию</dt>
-                <dd>Если поле пустое — подставляется <code>/opt/piper/voices</code>.</dd>
+                <dd>Если поле пустое — подставляется <code>/opt/piper/voices</code>; если такого каталога нет, после установки движка — <code>cms/piper_tts/voices</code>.</dd>
 
                 <dt>Структура</dt>
                 <dd>Модели должны быть разложены по подкаталогам: <code>{models_dir}/ru_RU-{голос}-{качество}/ru_RU-{голос}-{качество}.onnx</code>. Например: <code>/opt/piper/voices/ru_RU-irina-medium/ru_RU-irina-medium.onnx</code>.</dd>
@@ -336,7 +336,7 @@
 
 </div>
 
-<h4>Системные требования и 32/64-битные системы</h4>
+<h4>Системные требования и платформы</h4>
 <div class="panel-group" id="pt_help_sys_accordion">
 
     <div class="panel panel-info">
@@ -344,10 +344,9 @@
             <a data-toggle="collapse" data-parent="#pt_help_sys_accordion" href="#pt_help_arch">Архитектура</a>
         </div>
         <div class="panel-body collapse" id="pt_help_arch">
-            <p>Локальный Piper (бинарник или pip-пакет) устанавливается <b>только на 64-битных</b> системах: <code>x86_64</code>, <code>amd64</code>, <code>aarch64</code>.</p>
-            <p>Сам модуль MajorDoMo устанавливается на любую архитектуру, включая 32-битные: <code>armv7l</code>, <code>i686</code>.</p>
-            <p>На 32-битных системах кнопка «Установить Piper» и раздел «Управление моделями» автоматически скрыты.</p>
-            <p><strong>Рекомендация для 32-битных систем:</strong> используйте удалённый режим — установите Piper на отдельный 64-битный сервер (или ПК) и подключитесь к нему по HTTP. Также удалённый Piper можно запустить на том же сервере в Docker-контейнере.</p>
+            <p>Кнопка «Установить Piper» ставит готовый движок из <a href="https://github.com/artt652/piper-engine" target="_blank">artt652/piper-engine</a> в <code>cms/piper_tts</code>: без root, Python и pip, файлы сверяются по sha256. Готовые сборки: Linux <code>x86_64</code> и <code>aarch64</code> (glibc 2.27+), Android <code>aarch64</code>, <code>armv7l</code>, <code>x86_64</code>, Windows <code>x86_64</code>.</p>
+            <p>Сам модуль MajorDoMo устанавливается на любую архитектуру. Там, где готового движка нет (Linux <code>armv7l</code>, <code>i686</code>, Alpine), кнопка «Установить Piper» и раздел «Управление моделями» скрыты.</p>
+            <p><strong>Рекомендация для таких систем:</strong> используйте удалённый режим — установите Piper на отдельный 64-битный сервер (или ПК) и подключитесь к нему по HTTP. Также удалённый Piper можно запустить на том же сервере в Docker-контейнере.</p>
         </div>
     </div>
 
@@ -470,7 +469,7 @@ systemctl restart piper
             <a data-toggle="collapse" data-parent="#pt_help_local_accordion" href="#pt_help_local_manual">Если автоматическая установка не сработала</a>
         </div>
         <div class="panel-body collapse" id="pt_help_local_manual">
-            <p>Автоматическая установка (кнопка <b>Установить Piper</b>) может не сработать на Raspberry Pi, устаревших версиях ОС, при отсутствии pip или ошибках сборки. В таких случаях установите Piper вручную:</p>
+            <p>Если готового движка для вашей платформы нет или автоматическая установка не сработала, Piper можно поставить вручную из pip (нужны root и Python 3.9+):</p>
             <pre style="background:#e9ecef;padding:10px;border-radius:3px;font-size:12px">
 apt update && apt install -y curl wget git libespeak-ng1 libstdc++6 python3-venv python3-dev
 
