@@ -1,6 +1,7 @@
 <?php
 
 require_once dirname(__FILE__) . '/lib/dictionary.php';
+require_once dirname(__FILE__) . '/lib/wav.php';
 
 class piper_tts extends module
 {
@@ -203,6 +204,15 @@ class piper_tts extends module
     private function haveTool($name)
     {
         return trim((string)@shell_exec('command -v ' . escapeshellarg($name) . ' 2>/dev/null')) !== '';
+    }
+
+    private function haveFfmpeg()
+    {
+        static $have = null;
+        if ($have === null) {
+            $have = $this->functionEnabled('shell_exec') && $this->haveTool('ffmpeg');
+        }
+        return $have;
     }
 
     /** Файл с состоянием последней попытки установки. */
@@ -2033,6 +2043,13 @@ EOD;
 
         if (!$ok) {
             if (function_exists('DebMes')) DebMes("piper_tts: synthesis failed for: $path", 'piper_tts');
+            return;
+        }
+
+        if (!$this->haveFfmpeg()) {
+            if (!PiperWav::postProcess($path, $this->getLeadSilence(), -16.0, -1.5)) {
+                $this->log('post-processing failed for: ' . $path . ' (no ffmpeg, not a PCM16 mono WAV)');
+            }
             return;
         }
 
