@@ -261,7 +261,11 @@ class piper_tts extends module
     /** Путь к исполняемому файлу piper (символическая ссылка после установки). */
     private function piperBinary()
     {
-        $bin = '/usr/local/bin/piper';
+        // Configured path first: no /usr/local/bin on Termux.
+        $bin = isset($this->config['PIPER_BIN']) ? trim((string)$this->config['PIPER_BIN']) : '';
+        if ($bin === '' || $bin[0] !== '/' || !is_file($bin)) {
+            $bin = '/usr/local/bin/piper';
+        }
         if (!is_file($bin)) {
             $found = trim((string)@shell_exec('command -v piper 2>/dev/null'));
             if ($found !== '') $bin = $found;
@@ -634,12 +638,12 @@ class piper_tts extends module
                 curl_close($ch);
                 $connect = ($http >= 200 && $http < 300) ? 'connected' : 'not_connected';
             } else {
-                $connect = is_file('/usr/local/bin/piper') ? 'connected' : 'not_connected';
+                $connect = is_file($this->piperBinary()) ? 'connected' : 'not_connected';
             }
             list($attempt, ) = $this->installAttempt();
             if ($attempt == 'installing') {
                 $install = 'installing';
-            } elseif (is_file('/usr/local/bin/piper')) {
+            } elseif (is_file($this->piperBinary())) {
                 $install = 'installed';
             } elseif ($attempt == 'failed') {
                 $install = 'failed';
@@ -964,7 +968,7 @@ class piper_tts extends module
             curl_close($ch);
             $out['CONNECT_STATUS'] = ($http >= 200 && $http < 300) ? '1' : '0';
         } else {
-            $out['CONNECT_STATUS'] = is_file('/usr/local/bin/piper') ? '1' : '0';
+            $out['CONNECT_STATUS'] = is_file($this->piperBinary()) ? '1' : '0';
         }
 
         list($attempt, ) = $this->installAttempt();
@@ -975,7 +979,7 @@ class piper_tts extends module
         $healthy = true;
         if ($attempt == 'installing') {
             $out['INSTALL_STATUS'] = '2';
-        } elseif (is_file('/usr/local/bin/piper')) {
+        } elseif (is_file($this->piperBinary())) {
             $out['INSTALL_STATUS'] = '1';
             if (!$isRemote) {
                 $state = $this->piperEngineState();
