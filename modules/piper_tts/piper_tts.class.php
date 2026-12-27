@@ -2,6 +2,7 @@
 
 require_once dirname(__FILE__) . '/lib/dictionary.php';
 require_once dirname(__FILE__) . '/lib/wav.php';
+require_once dirname(__FILE__) . '/lib/engine.php';
 
 class piper_tts extends module
 {
@@ -84,13 +85,14 @@ class piper_tts extends module
         if (!isset($this->config['MODELS_DIR']) || trim($this->config['MODELS_DIR']) === '') {
             $this->config['MODELS_DIR'] = '/opt/piper/voices';
         }
+        $this->adoptEngine();
         // Пустая строка возможна: save в update_settings берёт значение через
         // gr(), а у gr() второй аргумент — это тип, не значение по умолчанию,
         // поэтому POST без поля model (голосовой список не загрузился) пишет ''.
         if (!isset($this->config['MODEL']) || trim((string)$this->config['MODEL']) === '') {
             $this->config['MODEL'] = $this->isRemoteMode()
                 ? 'ru_RU-irina-medium'
-                : '/opt/piper/voices/ru_RU-irina-medium/ru_RU-irina-medium.onnx';
+                : rtrim($this->config['MODELS_DIR'], '/') . '/ru_RU-irina-medium/ru_RU-irina-medium.onnx';
         }
         // MODEL хранится в форме, удобной текущему режиму: удалённому серверу —
         // имя голоса (он берёт его из списка /voices), локальному Piper — путь
@@ -167,7 +169,39 @@ class piper_tts extends module
 
     private function isArch64()
     {
-        return in_array($this->getArch(), array('x86_64', 'amd64', 'aarch64'));
+        return PiperEngine::supported();
+    }
+
+    /**
+     * Defaults point at the old /opt layout: switch to the prebuilt engine and
+     * its voices dir once they exist, and store that (terminals read the DB).
+     */
+    private function adoptEngine()
+    {
+        $changed = false;
+        $bin = trim((string)$this->config['PIPER_BIN']);
+        $engine = PiperEngine::binPath();
+        if (($bin === '' || $bin === '/usr/local/bin/piper') && !is_file($bin) && is_file($engine)) {
+            $this->config['PIPER_BIN'] = $engine;
+            $changed = true;
+        }
+        $voices = PiperEngine::baseDir() . '/voices';
+        if ($this->config['MODELS_DIR'] === '/opt/piper/voices' && !is_dir('/opt/piper/voices') && is_dir($voices)) {
+            $this->config['MODELS_DIR'] = $voices;
+            if (isset($this->config['MODEL']) && strpos((string)$this->config['MODEL'], '/opt/piper/voices/') === 0) {
+                $this->config['MODEL'] = basename($this->config['MODEL'], '.onnx');
+            }
+            $changed = true;
+        }
+        if ($changed) {
+            $this->log('prebuilt engine adopted: ' . $this->config['PIPER_BIN'] . ', voices ' . $this->config['MODELS_DIR']);
+            $this->saveConfig();
+        }
+    }
+
+    private function isEngineBinary($bin)
+    {
+        return PiperEngine::trimDir(dirname($bin)) === PiperEngine::binDir();
     }
 
     private function log($msg)
@@ -386,7 +420,7 @@ class piper_tts extends module
             // Проверить запуск невозможно — не считаем движок сломанным.
             $res['ok'] = true;
         } else {
-            $out = (string)@shell_exec(escapeshellarg($bin) . ' --help 2>&1');
+            $out = (string)@shell_exec(PiperEngine::command($bin) . ' --help 2>&1');
             if (stripos($out, 'usage: piper') === false) {
                 $res['reason'] = 'движок Piper не запускается';
             } else {
@@ -408,6 +442,17 @@ class piper_tts extends module
      */
     private function piperEngineState()
     {
+        if ($this->isEngineBinary($this->piperBinary())) {
+            $health = $this->piperHealth();
+            $update = !PiperEngine::upToDate();
+            return array(
+                'installed' => PiperEngine::installedRelease(),
+                'latest' => PiperEngine::release(),
+                'update' => $update,
+                'healthy' => $health['ok'],
+                'health_reason' => $health['reason'],
+            );
+        }
         $installed = $this->piperInstalledVersion();
         $latest = $this->piperLatestVersion();
         $health = $this->piperHealth();
@@ -2009,14 +2054,18 @@ EOD;
             if (!is_file($model)) {
                 $this->log('model file not found: ' . $model . ' (MODELS_DIR=' . $this->config['MODELS_DIR'] . ')');
             }
-            $cmd = 'printf %s ' . escapeshellarg($clean) . ' | ' .
-                escapeshellarg($bin) .
+            // Text via a file: printf is not there on Windows.
+            $txt = $path . '.txt';
+            file_put_contents($txt, $clean);
+            $cmd = PiperEngine::command($bin) .
                 ' --model ' . escapeshellarg($model) .
                 ' --length-scale ' . escapeshellarg($ls) .
                 ' --sentence-silence ' . escapeshellarg($ss) .
                 ' --noise-scale 0.667 --noise-w 0.8' .
-                ' --output-file ' . escapeshellarg($path);
+                ' --output-file ' . escapeshellarg($path) .
+                ' < ' . escapeshellarg($txt);
             exec($cmd . ' 2>&1', $out, $ret);
+            @unlink($txt);
             $ok = ($ret === 0 && file_exists($path));
         }
 
@@ -2211,9 +2260,9 @@ EOD;
         }
         @chmod($run, 0777);
 
-        $base = '/opt/piper';
+        $base = PiperEngine::baseDir();
         $modelsDir = trim((string)$this->config['MODELS_DIR']);
-        if ($modelsDir === '') $modelsDir = $base . '/voices';
+        if ($modelsDir === '' || !is_dir($modelsDir) || !is_writable($modelsDir)) $modelsDir = $base . '/voices';
         $voice = 'irina-medium';
         $log = $run . '/install.log';
         $job = array('base' => $base, 'models_dir' => $modelsDir, 'voice' => $voice, 'log' => $log);

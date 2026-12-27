@@ -113,14 +113,19 @@ class piper_tts_addon extends tts_addon
 
     private function synthesizeLocal($cfg, $text, $wav)
     {
-        $cmd = 'printf %s ' . escapeshellarg($text) . ' | ' .
-            escapeshellarg($cfg['PIPER_BIN']) .
+        $lib = DIR_MODULES . 'piper_tts/lib/engine.php';
+        if (is_file($lib)) include_once $lib;
+        $run = class_exists('PiperEngine', false) ? PiperEngine::command($cfg['PIPER_BIN']) : escapeshellarg($cfg['PIPER_BIN']);
+        $txt = $wav . '.txt';
+        file_put_contents($txt, $text);
+        $cmd = $run .
             ' --model ' . escapeshellarg($cfg['MODEL']) .
             ' --length-scale ' . escapeshellarg($cfg['LENGTH_SCALE']) .
             ' --sentence-silence ' . escapeshellarg($cfg['SENTENCE_SILENCE']) .
             ' --noise-scale 0.667 --noise-w 0.8' .
-            ' --output-file ' . escapeshellarg($wav) . ' 2>/dev/null';
+            ' --output-file ' . escapeshellarg($wav) . ' < ' . escapeshellarg($txt) . ' 2>&1';
         safe_exec($cmd, 1, $out);
+        @unlink($txt);
         return file_exists($wav) && filesize($wav) > 0;
     }
 
