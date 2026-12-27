@@ -1495,31 +1495,10 @@ class piper_tts extends module
             return $this->requestRemoteSynthesis($text, $path);
         }
 
-        $gap = $workDir . '/gap.wav';
-        $samples = (int)round(22050 * $silence);
-        exec('ffmpeg -y -f lavfi -i anullsrc=r=22050:cl=mono -t ' .
-            escapeshellarg((string)$silence) . ' -c:a pcm_s16le ' . escapeshellarg($gap) . ' 2>/dev/null');
-        if (!file_exists($gap)) {
-            $this->removeDir($workDir);
-            return $this->requestRemoteSynthesis($text, $path);
-        }
-
-        $listFile = $workDir . '/concat.txt';
-        $lines = '';
-        foreach ($parts as $partFile) {
-            $lines .= "file '" . str_replace("'", "'\\''", $partFile) . "'\n";
-        }
-        // Пауза добавляется между предложениями, но не после последнего.
-        for ($i = 0; $i < count($parts) - 1; $i++) {
-            $lines .= "file '" . str_replace("'", "'\\''", $gap) . "'\n";
-        }
-        file_put_contents($listFile, $lines);
-
-        exec('ffmpeg -y -f concat -safe 0 -i ' . escapeshellarg($listFile) .
-            ' -c copy ' . escapeshellarg($path) . ' 2>/dev/null');
+        $joined = PiperWav::concat($parts, $silence, $path);
         $this->removeDir($workDir);
 
-        if (file_exists($path) && filesize($path) > 0) {
+        if ($joined && file_exists($path) && filesize($path) > 0) {
             return true;
         }
         return $this->requestRemoteSynthesis($text, $path);
