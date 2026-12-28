@@ -165,7 +165,16 @@
     // Обработчики должны работать именно с этим сокетом: обращение к общей
     // переменной ws давало "Cannot read properties of null (reading 'close')",
     // когда onclose успевал обнулить ws до срабатывания onerror.
-    var sock = new WebSocket('ws://' + host + ':' + port + '/majordomo');
+    // HTTPS pages may not open ws://: same origin via the reverse proxy (/majordomo).
+    var url = window.PIPER_WS_URL ||
+      (location.protocol === 'https:' ? 'wss://' + location.host + '/majordomo' : 'ws://' + host + ':' + port + '/majordomo');
+    var sock;
+    try {
+      sock = new WebSocket(url);
+    } catch (e) {
+      warn('WebSocket ' + url, e);
+      return;
+    }
     ws = sock;
 
     sock.onopen = function () {
