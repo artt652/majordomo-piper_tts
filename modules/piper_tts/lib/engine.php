@@ -136,16 +136,34 @@ class PiperEngine
         return self::binDir($base) . '/' . self::binName();
     }
 
-    /** Installed engine and its files match sources.tsv. */
+    /**
+     * Installed engine and its files match sources.tsv. Hashes are remembered
+     * by size and mtime (BASE/.verified): the status page polls this often.
+     */
     public static function upToDate($base = null)
     {
+        $base = self::trimDir($base === null ? self::baseDir() : $base);
         $dir = self::binDir($base);
         $rows = self::rows('engine');
         if (!$rows) return false;
+        $cacheFile = $base . '/.verified';
+        $cache = @json_decode((string)@file_get_contents($cacheFile), true);
+        if (!is_array($cache)) $cache = array();
+        $ok = true;
+        $dirty = false;
         foreach ($rows as $c) {
-            if (!self::matches($dir . '/' . $c[2], $c)) return false;
+            $f = $dir . '/' . $c[2];
+            clearstatcache(true, $f);
+            if (!is_file($f) || filesize($f) != (int)$c[3]) { $ok = false; break; }
+            $key = filesize($f) . ':' . filemtime($f);
+            if (!isset($cache[$f]) || $cache[$f]['key'] !== $key) {
+                $cache[$f] = array('key' => $key, 'sha' => (string)hash_file('sha256', $f));
+                $dirty = true;
+            }
+            if ($cache[$f]['sha'] !== $c[4]) { $ok = false; break; }
         }
-        return true;
+        if ($dirty) @file_put_contents($cacheFile, json_encode($cache));
+        return $ok;
     }
 
     /** Shell-escaped launch prefix for $bin: the Android linker when the dir is marked. */
