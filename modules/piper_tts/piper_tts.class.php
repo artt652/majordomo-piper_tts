@@ -126,6 +126,9 @@ class piper_tts extends module
         if (!isset($this->config['CACHE_CLEANUP'])) {
             $this->config['CACHE_CLEANUP'] = '0';
         }
+        if (!isset($this->config['WS_URL'])) {
+            $this->config['WS_URL'] = '';
+        }
         if (!isset($this->config['WS_PORT']) || !preg_match('/^\d+$/', (string)$this->config['WS_PORT'])) {
             $this->config['WS_PORT'] = defined('WEBSOCKETS_PORT') ? (string)WEBSOCKETS_PORT : '8001';
         }
@@ -196,6 +199,41 @@ class piper_tts extends module
         if ($changed) {
             $this->log('prebuilt engine adopted: ' . $this->config['PIPER_BIN'] . ', voices ' . $this->config['MODELS_DIR']);
             $this->saveConfig();
+        }
+    }
+
+    /**
+     * Browser WebSocket URL from the settings form: '' (default), host[:port][/path],
+     * ws(s)://... or http(s)://... (mapped to ws/wss). No path: /majordomo. null: invalid.
+     */
+    public static function normalizeWsUrl($url)
+    {
+        $url = trim((string)$url);
+        if ($url === '') return '';
+        if (preg_match('#^http(s?)://#i', $url, $m)) $url = 'ws' . strtolower($m[1]) . '://' . substr($url, strlen($m[0]));
+        elseif (strpos($url, '://') !== false && !preg_match('#^wss?://#i', $url)) return null;
+        elseif (!preg_match('#^wss?://#i', $url)) $url = 'wss://' . $url;
+        if (!preg_match('#^(wss?)://([^\s/?\#\'"<>]+)(/[^\s\'"<>]*)?$#i', $url, $m)) return null;
+        return strtolower($m[1]) . '://' . $m[2] . (isset($m[3]) && $m[3] !== '' ? $m[3] : '/majordomo');
+    }
+
+    /** prepend.php reads the URL from this file on every page (no DB there). */
+    public static function wsUrlFile()
+    {
+        return PiperEngine::baseDir() . '/ws_url.txt';
+    }
+
+    private function syncWsUrlFile()
+    {
+        $file = self::wsUrlFile();
+        $url = (string)$this->config['WS_URL'];
+        if ($url === '') {
+            if (is_file($file)) @unlink($file);
+            return;
+        }
+        if (!is_dir(dirname($file))) @mkdir(dirname($file), 0755, true);
+        if ((string)@file_get_contents($file) !== $url && @file_put_contents($file, $url) === false) {
+            $this->log('cannot write ' . $file);
         }
     }
 
@@ -1006,6 +1044,8 @@ class piper_tts extends module
         $out['CACHE_DIR'] = $this->e($this->config['CACHE_DIR']);
         $out['CACHE_CLEANUP'] = $this->config['CACHE_CLEANUP'] ? 'checked' : '';
         $out['WS_PORT'] = $this->e($this->getWsPort());
+        $out['WS_URL'] = $this->e($this->config['WS_URL']);
+        $out['WS_URL_DEFAULT'] = $this->e('wss://' . LANG_PIPER_TTS_WS_URL_HOST . '/majordomo');
 
         $out['ARCH_64'] = $this->isArch64() ? '1' : '';
         $out['WS_ALIVE'] = $this->isWsAlive() ? '1' : '';
@@ -1101,7 +1141,10 @@ class piper_tts extends module
             $this->config['CACHE_DIR'] = gr('cache_dir', $this->config['CACHE_DIR']);
             $this->config['CACHE_CLEANUP'] = gr('cache_cleanup', 0) ? 1 : 0;
             $this->config['WS_PORT'] = gr('ws_port', $this->config['WS_PORT']);
+            $wsUrl = self::normalizeWsUrl(gr('ws_url', ''));
+            if ($wsUrl !== null) $this->config['WS_URL'] = $wsUrl;
             $this->saveConfig();
+            $this->syncWsUrlFile();
             $this->redirect('?action=piper_tts&tab=' . $tab);
         }
     }

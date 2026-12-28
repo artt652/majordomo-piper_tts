@@ -27,7 +27,12 @@ ob_start(function ($buffer) {
     // для этого файла нет Cache-Control, только Last-Modified + ETag.
     $jsFile = __DIR__ . '/../../templates/piper_tts/js/piper_tts.js';
     $jsVer = is_file($jsFile) ? (string)filemtime($jsFile) : (string)filemtime(__FILE__);
-    $script = '<script>if(window.top===window.self){var s=document.createElement("script");s.src="/templates/piper_tts/js/piper_tts.js?' . $jsVer . '";document.body.appendChild(s)}</script>';
+    $wsJs = '';
+    $wsUrl = trim((string)@file_get_contents(__DIR__ . '/../../cms/piper_tts/ws_url.txt'));
+    if ($wsUrl !== '' && preg_match('#^wss?://[^\s]+$#i', $wsUrl)) {
+        $wsJs = 'window.PIPER_WS_URL=window.PIPER_WS_URL||' . json_encode($wsUrl, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) . ';';
+    }
+    $script = '<script>' . $wsJs . 'if(window.top===window.self){var s=document.createElement("script");s.src="/templates/piper_tts/js/piper_tts.js?' . $jsVer . '";document.body.appendChild(s)}</script>';
     if (($pos = stripos($buffer, '</body>')) !== false) {
         $buffer = substr_replace($buffer, $script . "\n</body>", $pos, 7);
     } else {

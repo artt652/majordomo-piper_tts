@@ -198,8 +198,10 @@
                 <code>&lt;script src="/templates/piper_tts/js/piper_tts.js"&gt;&lt;/script&gt;</code></dd>
 
                 <dt>HTTPS</dt>
-                <dd>Со страницы, открытой по HTTPS, браузер не даёт подключиться к <code>ws://</code>. Плеер подключается к <code>wss://&lt;адрес сайта&gt;/majordomo</code> — через обратный прокси, как WebSocket самого MajorDoMo. Другой адрес задаётся перед скриптом плеера:<br>
-                <code>&lt;script&gt;window.PIPER_WS_URL='wss://дом.пример.ru/majordomo'&lt;/script&gt;</code></dd>
+                <dd>Со страницы, открытой по HTTPS, браузер не даёт подключиться к <code>ws://</code>. Плеер подключается к <code>wss://&lt;адрес сайта&gt;/majordomo</code> — через обратный прокси, как WebSocket самого MajorDoMo.</dd>
+
+                <dt>Адрес WebSocket для внешнего доступа</dt>
+                <dd>Свой адрес для страниц, открытых извне (по внешнему имени или адресу), например <code>wss://дом.пример.ru/majordomo</code>. В локальной сети вкладки подключаются как обычно. Модуль записывает адрес в <code>cms/piper_tts/ws_url.txt</code>, откуда его берёт загрузчик плеера. На SPA-панелях его можно задать перед скриптом плеера: <code>&lt;script&gt;window.PIPER_WS_URL='wss://дом.пример.ru/majordomo'&lt;/script&gt;</code>.</dd>
             </dl>
         </div>
     </div>
