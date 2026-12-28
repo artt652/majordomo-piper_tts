@@ -1,10 +1,12 @@
 # Piper TTS — модуль синтеза речи для MajorDoMo
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](#лицензия)
 
 Превращает любой текст в речь через **Piper** — нейросетевой синтезатор, работающий локально на CPU. Аудио передаётся в браузер через WebSocket и воспроизводится без задержек.
 
 Поддерживает русские голоса: Ирина, Руслан, Денис, Дмитрий. Модели скачиваются из репозитория [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) нажатием одной кнопки.
+
+Эта версия — ветка [`feat/prebuilt-engine`](https://github.com/artt652/majordomo-piper_tts/tree/feat/prebuilt-engine) форка [artt652/majordomo-piper_tts](https://github.com/artt652/majordomo-piper_tts). Исходный модуль — [golnet1/majordomo-piper_tts](https://github.com/golnet1/majordomo-piper_tts) (Олег Малов).
 
 ---
 
@@ -43,7 +45,7 @@
 
 ### 1. Скачать архив
 
-Загрузите [`piper_tts.tar.gz`](https://github.com/golnet1/majordomo-piper_tts/releases) через админ-панель MajorDoMo:  
+Загрузите [архив ветки](https://github.com/artt652/majordomo-piper_tts/archive/refs/heads/feat/prebuilt-engine.tar.gz) через админ-панель MajorDoMo:  
 **Администрирование → Управление модулями → Установить модуль из архива**.
 
 > Либо скопируйте файлы вручную:
