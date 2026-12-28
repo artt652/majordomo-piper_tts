@@ -196,6 +196,10 @@
                 <dt>Подключение плеера</dt>
                 <dd>На обычных страницах MajorDoMo скрипт плеера подключается автоматически. На SPA-панелях добавьте в <code>index.html</code> перед <code>&lt;/body&gt;</code>:<br>
                 <code>&lt;script src="/templates/piper_tts/js/piper_tts.js"&gt;&lt;/script&gt;</code></dd>
+
+                <dt>HTTPS</dt>
+                <dd>Со страницы, открытой по HTTPS, браузер не даёт подключиться к <code>ws://</code>. Плеер подключается к <code>wss://&lt;адрес сайта&gt;/majordomo</code> — через обратный прокси, как WebSocket самого MajorDoMo. Другой адрес задаётся перед скриптом плеера:<br>
+                <code>&lt;script&gt;window.PIPER_WS_URL='wss://дом.пример.ru/majordomo'&lt;/script&gt;</code></dd>
             </dl>
         </div>
     </div>
@@ -576,6 +580,16 @@ chown -R www-data:www-data /opt/piper/voices
             <p>Поэтому в исходном коде страницы ищите <strong>piper_tts.js</strong>, а не <code>&lt;script src="/templates/piper_tts/js/piper_tts.js"&gt;</code> — такого тега в HTML нет, скрипт грузится динамически через <code>document.createElement</code>.</p>
             <p>Параметр <strong>TIMESTAMP</strong> — это <code>filemtime(prepend.php)</code> — меняется при каждом редактировании файла, форсируя сброс кэша браузера.</p>
             <p>Проверка <code>window.top===window.self</code> предотвращает вставку скрипта во фреймы (админка, встраиваемые панели). На страницах <code>/admin/</code> и <code>/popup/</code> скрипт не вставляется вовсе.</p>
+        </div>
+    </div>
+
+    <div class="panel panel-warning">
+        <div class="panel-heading">
+            <a data-toggle="collapse" data-parent="#pt_help_trouble_accordion" href="#pt_help_terminal_engine">Модуля нет среди кнопок «Движок речи» у терминала</a>
+        </div>
+        <div class="panel-body collapse" id="pt_help_terminal_engine">
+            <p>Кнопки под полем «Движок речи» в настройках терминала появляются, когда модуль впервые отдаёт «Терминалам» готовый файл (событие <code>SAY_CACHED_READY</code> с <code>tts_engine = piper_tts</code>). Piper TTS отдаёт файл только при <code>sayTo()</code> на терминал; обычный <code>say()</code> звучит во вкладках браузера и до «Терминалов» не доходит.</p>
+            <p>Кнопка <code>piper_tts</code> появится после первого <code>sayTo('Проверка', 2, 'имя терминала')</code>. До этого имя можно вписать в поле вручную: <code>piper_tts</code>.</p>
         </div>
     </div>
 
