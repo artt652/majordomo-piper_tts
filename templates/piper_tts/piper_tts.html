@@ -130,6 +130,8 @@ function installPiper(){
  var x=new XMLHttpRequest();
  x.open('GET','/admin.php?action=piper_tts&cmd=install_piper',true);
  x.send();
+ piperPollFastUntil=Date.now()+30000;
+ piperPollNext(1500);
  setTimeout(piperShowLog,1500);
 }
 var piperLogTimer=null,piperLogUserClosed=false;
@@ -171,12 +173,27 @@ function piperCopyLog(){
  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(text).then(function(){done(true);},fallback);}
  else fallback();
 }
-setInterval(function(){
+// One request at a time: every 3 s during an install, otherwise every 30 s; paused in a hidden tab.
+var piperPollTimer=null,piperPollBusy=false,piperPollFastUntil=0,piperInstalling=false;
+function piperPollNext(ms){
+ if(piperPollTimer)clearTimeout(piperPollTimer);
+ piperPollTimer=setTimeout(piperPoll,ms);
+}
+function piperPoll(){
+ piperPollTimer=null;
+ if(document.hidden||piperPollBusy)return;
+ piperPollBusy=true;
  var x=new XMLHttpRequest();
  x.open('GET','/admin.php?action=piper_tts&cmd=check_piper_status',true);
+ x.timeout=20000;
+ x.onloadend=function(){
+  piperPollBusy=false;
+  piperPollNext(piperInstalling||Date.now()<piperPollFastUntil?3000:30000);
+ };
  x.onload=function(){
   if(x.status!=200)return;
   try{var r=JSON.parse(x.responseText)}catch(e){return}
+  piperInstalling=r.install=='installing';
   if(r.connect=='connected'){
    piperSetDot('connect_status_dot','connect_status_text','#28a745','#28a745','<#LANG_PIPER_TTS_CONNECTED#>');
   }else{
@@ -216,5 +233,7 @@ setInterval(function(){
   }
  };
  x.send();
-},3000);
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)piperPollNext(0);});
+piperPollNext(1000);
 </script>

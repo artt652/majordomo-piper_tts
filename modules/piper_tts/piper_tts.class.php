@@ -715,7 +715,6 @@ class piper_tts extends module
 
     function admin(&$out)
     {
-        if (function_exists('DebMes')) DebMes("piper_tts: admin() called, action=" . $this->action . ", view_mode=" . $this->view_mode . ", GET_cmd=" . gr('cmd') . ", GET_voice=" . gr('voice'), 'piper_tts');
         $this->getConfig();
 
         if (gr('cmd') == 'check_piper_status') {
@@ -1116,7 +1115,7 @@ class piper_tts extends module
             $out['IMPORT_FAILED'] = $this->e(base64_decode(strtr((string)gr('ifail'), '-_', '+/')) ?: '');
         }
         $out['TAB_HELP'] = ($tab == 'help') ? '1' : '0';
-        $out['VERSION'] = '2026.12.30.1';
+        $out['VERSION'] = '2026.12.30.2';
 
         if ($this->view_mode == 'dict_import') {
             $this->redirect('?action=piper_tts&tab=dict&' . $this->importDict());
