@@ -1,15 +1,15 @@
 <?php
 
 /**
- * Аддон TTS для terminals.
+ * TTS type «piper_tts» for the terminals module: speech from the server speaker.
  *
- * Имя класса обязано совпадать с TTS_TYPE терминала, а terminals берёт TTS_TYPE
- * из имени файла аддона (modules/terminals/terminals_edit.inc.php) и грузит его
- * как "new <TTS_TYPE>". Поэтому аддон не может называться piper_tts: модуль
- * уже объявляет class piper_tts, и в одном процессе обработки SAY оба класса
- * были бы загружены вместе — PHP падает с "Cannot redeclare class piper_tts".
+ * terminals takes the type from this file name and creates class
+ * <type>_tts, older cores create <type>. The latter is the module class itself,
+ * so it is loaded here and passes say() / ask() on to piper_tts_tts.
  */
-class piper_tts_addon extends tts_addon
+if (!class_exists('piper_tts', false)) include_once DIR_MODULES . 'piper_tts/piper_tts.class.php';
+
+class piper_tts_tts extends tts_addon
 {
     private $cfg = null;
 
@@ -82,13 +82,22 @@ class piper_tts_addon extends tts_addon
         return (bool)preg_match('/[.:\d]/', $bin);
     }
 
+    /** Runs a shell command and waits for it (safe_exec of the core only queues it). */
+    private function run($cmd, &$output = '')
+    {
+        $lines = array();
+        $rc = -1;
+        @exec($cmd, $lines, $rc);
+        $output = trim(implode("\n", $lines));
+        return $rc;
+    }
+
     private function haveCmd($cmd)
     {
         static $cache = array();
-        if (isset($cache[$cmd])) return $cache[$cmd];
-        $out = '';
-        safe_exec('command -v ' . escapeshellarg($cmd) . ' 2>/dev/null', 1, $out);
-        $cache[$cmd] = trim($out) !== '';
+        if (!isset($cache[$cmd])) {
+            $cache[$cmd] = $this->run('command -v ' . escapeshellarg($cmd) . ' 2>/dev/null') === 0;
+        }
         return $cache[$cmd];
     }
 
@@ -113,9 +122,7 @@ class piper_tts_addon extends tts_addon
 
     private function synthesizeLocal($cfg, $text, $wav)
     {
-        $lib = DIR_MODULES . 'piper_tts/lib/engine.php';
-        if (is_file($lib)) include_once $lib;
-        $run = class_exists('PiperEngine', false) ? PiperEngine::command($cfg['PIPER_BIN']) : escapeshellarg($cfg['PIPER_BIN']);
+        $run = PiperEngine::command($cfg['PIPER_BIN']);
         $txt = $wav . '.txt';
         file_put_contents($txt, $text);
         $cmd = $run .
@@ -124,9 +131,10 @@ class piper_tts_addon extends tts_addon
             ' --sentence-silence ' . escapeshellarg($cfg['SENTENCE_SILENCE']) .
             ' --noise-scale 0.667 --noise-w 0.8' .
             ' --output-file ' . escapeshellarg($wav) . ' < ' . escapeshellarg($txt) . ' 2>&1';
-        safe_exec($cmd, 1, $out);
+        $rc = $this->run($cmd, $out);
         @unlink($txt);
-        return file_exists($wav) && filesize($wav) > 0;
+        if ($rc !== 0) DebMes('piper_tts: piper rc=' . $rc . ' ' . substr($out, 0, 300), 'terminals');
+        return $rc === 0 && file_exists($wav) && filesize($wav) > 0;
     }
 
     private function synthesizeRemote($cfg, $text, $wav)
@@ -161,20 +169,28 @@ class piper_tts_addon extends tts_addon
         return $res !== false && file_exists($wav) && filesize($wav) > 0;
     }
 
+    /**
+     * Tries the players in turn until one succeeds. Android: own player first;
+     * paplay is often there in Termux, but without a running PulseAudio.
+     */
     private function playFile($file)
     {
-        if ($this->haveCmd('paplay')) {
-            safe_exec('paplay ' . escapeshellarg($file), 1, $out);
-            return true;
+        $players = array();
+        if (PiperEngine::isAndroid()) {
+            $own = PiperEngine::playerPath();
+            if ($own !== '') $players[PiperEngine::playerName()] = PiperEngine::command($own) . ' -q';
+            if ($this->haveCmd('play-audio')) $players['play-audio'] = 'play-audio';
         }
-        if ($this->haveCmd('aplay')) {
-            safe_exec('aplay -q ' . escapeshellarg($file), 1, $out);
-            return true;
+        foreach (array('paplay' => 'paplay', 'aplay' => 'aplay -q',
+                     'ffplay' => 'ffplay -nodisp -autoexit -loglevel quiet') as $name => $cmd) {
+            if ($this->haveCmd($name)) $players[$name] = $cmd;
         }
-        if ($this->haveCmd('ffplay')) {
-            safe_exec('ffplay -nodisp -autoexit -loglevel quiet ' . escapeshellarg($file), 1, $out);
-            return true;
+        foreach ($players as $name => $cmd) {
+            $rc = $this->run($cmd . ' ' . escapeshellarg($file) . ' 2>&1', $out);
+            if ($rc === 0) return true;
+            DebMes('piper_tts: ' . $name . ' rc=' . $rc . ' ' . substr($out, 0, 300), 'terminals');
         }
+        if (!$players) DebMes('piper_tts: no audio player on the server', 'terminals');
         return false;
     }
 
@@ -243,19 +259,6 @@ class piper_tts_addon extends tts_addon
         return $result;
     }
 
-    public function sayCached($phrase, $level = 0, $cached_file = '')
-    {
-        $lock = $this->lockPlayback();
-        $result = $this->playCachedDirect($phrase, $cached_file);
-        $this->unlockPlayback($lock);
-        return $result;
-    }
-
-    private function playCachedDirect($phrase, $cached_file)
-    {
-        if ($cached_file !== '' && file_exists($cached_file) && $this->playFile($cached_file)) {
-            return true;
-        }
-        return $this->playPhraseDirect($phrase);
-    }
+    // No sayCached(): on sayTo() terminals calls say() as well, the phrase would
+    // sound twice.
 }

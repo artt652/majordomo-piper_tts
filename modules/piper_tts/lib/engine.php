@@ -49,6 +49,12 @@ class PiperEngine
         return self::isWindows() ? 'piper_cli.exe' : 'piper_cli';
     }
 
+    /** Android WAV player (AAudio / OpenSL ES) from artt652/sanotts-engine. */
+    public static function playerName()
+    {
+        return 'sanotts_play';
+    }
+
     public static function trimDir($dir)
     {
         $dir = (string)$dir;
@@ -76,13 +82,13 @@ class PiperEngine
         return $rows;
     }
 
-    /** sources.tsv rows of one kind ('engine' for this platform, or 'data'). */
+    /** sources.tsv rows of one kind ('engine' and 'player' for this platform, or 'data'). */
     public static function rows($kind)
     {
         $out = array();
         foreach (self::sources() as $c) {
             if ($c[0] !== $kind) continue;
-            if ($kind === 'engine' && $c[1] !== self::platform()) continue;
+            if ($kind !== 'data' && $c[1] !== self::platform()) continue;
             $out[] = $c;
         }
         return $out;
@@ -136,6 +142,14 @@ class PiperEngine
         return self::binDir($base) . '/' . self::binName();
     }
 
+    /** Installed Android player or ''. */
+    public static function playerPath($base = null)
+    {
+        if (!self::isAndroid()) return '';
+        $f = self::binDir($base) . '/' . self::playerName();
+        return is_file($f) ? $f : '';
+    }
+
     /**
      * Installed engine and its files match sources.tsv. Hashes are remembered
      * by size and mtime (BASE/.verified): the status page polls this often.
@@ -146,6 +160,7 @@ class PiperEngine
         $dir = self::binDir($base);
         $rows = self::rows('engine');
         if (!$rows) return false;
+        $rows = array_merge($rows, self::rows('player'));
         $cacheFile = $base . '/.verified';
         $cache = @json_decode((string)@file_get_contents($cacheFile), true);
         if (!is_array($cache)) $cache = array();
@@ -166,7 +181,12 @@ class PiperEngine
         return $ok;
     }
 
-    /** Shell-escaped launch prefix for $bin: the Android linker when the dir is marked. */
+    /**
+     * Shell-escaped launch prefix for $bin: the Android linker when the dir is
+     * marked. On Android our own programs run without LD_LIBRARY_PATH and
+     * LD_PRELOAD: a web server app (KSWEB) passes its own libraries there, and
+     * they break the system ones (OpenSL ES).
+     */
     public static function command($bin)
     {
         $cmd = escapeshellarg($bin);
@@ -175,6 +195,9 @@ class PiperEngine
             if (is_file($mark)) {
                 $l = trim((string)@file_get_contents($mark));
                 if ($l !== '' && is_file($l)) $cmd = escapeshellarg($l) . ' ' . $cmd;
+            }
+            if (self::isAndroid() && in_array(basename($bin), array(self::binName(), self::playerName()), true)) {
+                $cmd = 'unset LD_LIBRARY_PATH LD_PRELOAD; ' . $cmd;
             }
         }
         return $cmd;
@@ -217,6 +240,15 @@ class PiperEngine
         call_user_func($log, 'движок ' . $plat . ': ' . count($rows) . ' файла');
         foreach ($rows as $c) {
             self::obtain($c, $cache . '/' . $c[2], $log);
+        }
+        // The player is optional: speech in the browser works without it.
+        foreach (self::rows('player') as $c) {
+            try {
+                self::obtain($c, $cache . '/' . $c[2], $log);
+                $rows[] = $c;
+            } catch (Exception $e) {
+                call_user_func($log, '  плеер ' . $c[2] . ' не загружен: ' . $e->getMessage());
+            }
         }
         $data = self::rows('data');
         call_user_func($log, 'данные espeak-ng: ' . count($data) . ' файлов');

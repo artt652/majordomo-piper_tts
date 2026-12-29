@@ -1115,7 +1115,7 @@ class piper_tts extends module
             $out['IMPORT_FAILED'] = $this->e(base64_decode(strtr((string)gr('ifail'), '-_', '+/')) ?: '');
         }
         $out['TAB_HELP'] = ($tab == 'help') ? '1' : '0';
-        $out['VERSION'] = '2026.12.30.2';
+        $out['VERSION'] = '2026.12.30.3';
 
         if ($this->view_mode == 'dict_import') {
             $this->redirect('?action=piper_tts&tab=dict&' . $this->importDict());
@@ -2184,6 +2184,28 @@ EOD;
             . $this->cacheKeyPart('dict=' . PiperDictionary::stamp($this->activeDictRules()))
             . $this->cacheKeyPart('text=' . self::TEXT_VERSION)
             . ($this->useFfmpeg() ? $this->cacheKeyPart('post=ffmpeg') : '');
+    }
+
+    /**
+     * Older cores create the class named as the TTS type of a terminal, and that
+     * is this module: pass the phrase on to the addon.
+     */
+    public function say($phrase, $level = 0)
+    {
+        include_once DIR_MODULES . 'terminals/tts_addon.class.php';
+        include_once DIR_MODULES . 'terminals/tts/piper_tts.addon.php';
+        $tts = new piper_tts_tts(null);
+        return $tts->say($phrase, $level);
+    }
+
+    public function ask($phrase, $level = 0)
+    {
+        return $this->say($phrase, $level);
+    }
+
+    public function sayCached($phrase, $level = 0, $cached_file = '')
+    {
+        return false;
     }
 
     function processSubscription($event, &$details)
