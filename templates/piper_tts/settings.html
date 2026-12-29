@@ -68,6 +68,14 @@
   <div class="form-group">
    <div class="col-lg-offset-4 col-lg-6">
     <div class="checkbox">
+     <label><input type="checkbox" name="use_ffmpeg" value="1" [#USE_FFMPEG#]> <#LANG_PIPER_TTS_USE_FFMPEG#></label>
+    </div>
+    <span class="help-block"><#LANG_PIPER_TTS_USE_FFMPEG_HINT#></span>
+   </div>
+  </div>
+  <div class="form-group">
+   <div class="col-lg-offset-4 col-lg-6">
+    <div class="checkbox">
      <label><input type="checkbox" name="use_cache" value="1" [#USE_CACHE#] onchange="document.getElementById('cache_cleanup_wrap').style.display=this.checked?'':'none'"> <#LANG_PIPER_TTS_USE_CACHE#></label>
     </div>
    </div>

@@ -126,6 +126,9 @@ class piper_tts extends module
         if (!isset($this->config['CACHE_CLEANUP'])) {
             $this->config['CACHE_CLEANUP'] = '0';
         }
+        if (!isset($this->config['USE_FFMPEG'])) {
+            $this->config['USE_FFMPEG'] = '0';
+        }
         if (!isset($this->config['WS_URL'])) {
             $this->config['WS_URL'] = '';
         }
@@ -278,9 +281,10 @@ class piper_tts extends module
         return trim((string)@shell_exec('command -v ' . escapeshellarg($name) . ' 2>/dev/null')) !== '';
     }
 
-    private function haveFfmpeg()
+    private function useFfmpeg()
     {
         static $have = null;
+        if ((int)$this->config['USE_FFMPEG'] !== 1) return false;
         if ($have === null) {
             $have = $this->functionEnabled('shell_exec') && $this->haveTool('ffmpeg');
         }
@@ -1043,6 +1047,7 @@ class piper_tts extends module
         $out['USE_CACHE'] = $this->config['USE_CACHE'] ? 'checked' : '';
         $out['CACHE_DIR'] = $this->e($this->config['CACHE_DIR']);
         $out['CACHE_CLEANUP'] = $this->config['CACHE_CLEANUP'] ? 'checked' : '';
+        $out['USE_FFMPEG'] = $this->config['USE_FFMPEG'] ? 'checked' : '';
         $out['WS_PORT'] = $this->e($this->getWsPort());
         $out['WS_URL'] = $this->e($this->config['WS_URL']);
         $out['WS_URL_DEFAULT'] = $this->e('wss://' . LANG_PIPER_TTS_WS_URL_HOST . '/majordomo');
@@ -1111,7 +1116,7 @@ class piper_tts extends module
             $out['IMPORT_FAILED'] = $this->e(base64_decode(strtr((string)gr('ifail'), '-_', '+/')) ?: '');
         }
         $out['TAB_HELP'] = ($tab == 'help') ? '1' : '0';
-        $out['VERSION'] = '2026.12.28';
+        $out['VERSION'] = '2026.12.30';
 
         if ($this->view_mode == 'dict_import') {
             $this->redirect('?action=piper_tts&tab=dict&' . $this->importDict());
@@ -1138,6 +1143,7 @@ class piper_tts extends module
             $this->config['SENTENCE_SILENCE'] = gr('sentence_silence', $this->config['SENTENCE_SILENCE']);
             $this->config['LEAD_SILENCE'] = sprintf('%.1f', max(0.0, min(5.0, (float)gr('lead_silence', $this->config['LEAD_SILENCE']))));
             $this->config['USE_CACHE'] = gr('use_cache', 0) ? 1 : 0;
+            $this->config['USE_FFMPEG'] = gr('use_ffmpeg', 0) ? 1 : 0;
             $this->config['CACHE_DIR'] = gr('cache_dir', $this->config['CACHE_DIR']);
             $this->config['CACHE_CLEANUP'] = gr('cache_cleanup', 0) ? 1 : 0;
             $this->config['WS_PORT'] = gr('ws_port', $this->config['WS_PORT']);
@@ -2117,9 +2123,9 @@ EOD;
             return;
         }
 
-        if (!$this->haveFfmpeg()) {
+        if (!$this->useFfmpeg()) {
             if (!PiperWav::postProcess($path, $this->getLeadSilence(), -16.0, -1.5)) {
-                $this->log('post-processing failed for: ' . $path . ' (no ffmpeg, not a PCM16 mono WAV)');
+                $this->log('post-processing failed for: ' . $path . ' (not a PCM16 mono WAV)');
             }
             return;
         }
@@ -2177,7 +2183,8 @@ EOD;
             . $this->cacheKeyPart($this->config['SENTENCE_SILENCE'])
             . $this->cacheKeyPart($this->getLeadSilence())
             . $this->cacheKeyPart('dict=' . PiperDictionary::stamp($this->activeDictRules()))
-            . $this->cacheKeyPart('text=' . self::TEXT_VERSION);
+            . $this->cacheKeyPart('text=' . self::TEXT_VERSION)
+            . ($this->useFfmpeg() ? $this->cacheKeyPart('post=ffmpeg') : '');
     }
 
     function processSubscription($event, &$details)
