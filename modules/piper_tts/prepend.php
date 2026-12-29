@@ -21,6 +21,11 @@ ob_start(function ($buffer) {
         $buffer = gzdecode($buffer);
         if ($buffer === false) return false;
     }
+    // Real pages only: job, AJAX and API replies ("OK") are text/html too and must stay intact.
+    $pos = strripos($buffer, '</body>');
+    if ($pos === false) {
+        return $isGzip ? false : $buffer;
+    }
     // Версия в URL должна строиться по времени изменения самого скрипта.
     // При filemtime(__FILE__) любая правка JS оставляла бы URL прежним, и
     // браузер продолжал бы отдавать старую версию из своего кэша: у Apache
@@ -33,11 +38,7 @@ ob_start(function ($buffer) {
         $wsJs = 'window.PIPER_WS_URL=window.PIPER_WS_URL||' . json_encode($wsUrl, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) . ';';
     }
     $script = '<script>' . $wsJs . 'if(window.top===window.self){var s=document.createElement("script");s.src="/templates/piper_tts/js/piper_tts.js?' . $jsVer . '";document.body.appendChild(s)}</script>';
-    if (($pos = stripos($buffer, '</body>')) !== false) {
-        $buffer = substr_replace($buffer, $script . "\n</body>", $pos, 7);
-    } else {
-        $buffer .= "\n" . $script;
-    }
+    $buffer = substr_replace($buffer, $script . "\n</body>", $pos, 7);
     if ($isGzip) {
         $buffer = gzencode($buffer);
     }
