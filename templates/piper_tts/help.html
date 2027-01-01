@@ -203,7 +203,7 @@ cms/piper_tts/voices/ru_RU-имя-medium/ru_RU-имя-medium.onnx.json</pre>
             </ul>
             <p>На отдельных панелях (например, mboard_pro) добавьте в <code>index.html</code> перед <code>&lt;/body&gt;</code>:</p>
             <pre style="background:#e9ecef;padding:10px;border-radius:3px;font-size:12px">&lt;script src="/templates/piper_tts/js/piper_tts.js"&gt;&lt;/script&gt;</pre>
-            <p>Если порт WebSocket не 8001, задайте его строкой выше: <code>&lt;script&gt;window.PIPER_WS_PORT=8002&lt;/script&gt;</code>.</p>
+            <p>На таких панелях плеер не знает порт WebSocket. Если он не 8001, задайте его строкой выше: <code>&lt;script&gt;window.PIPER_WS_PORT=8002&lt;/script&gt;</code>.</p>
         </div>
     </div>
 
@@ -226,7 +226,7 @@ cms/piper_tts/voices/ru_RU-имя-medium/ru_RU-имя-medium.onnx.json</pre>
             <ul>
                 <li>В Linux нужна одна из программ: <code>paplay</code>, <code>aplay</code> или <code>ffplay</code>.</li>
                 <li>На Android плеер <code>sanotts_play</code> ставится вместе с движком.</li>
-                <li>Числа и единицы читаются так же, но словарь, выравнивание громкости, тишина в начале и кэш здесь не действуют.</li>
+                <li>Звучит тот же файл, что и в браузере: словарь, громкость, тишина в начале и кэш действуют и здесь.</li>
             </ul>
         </div>
     </div>
@@ -396,14 +396,14 @@ cms/piper_tts/voices/ru_RU-имя-medium/ru_RU-имя-medium.onnx.json</pre>
             <a data-toggle="collapse" data-parent="#pt_help_remote" href="#pt_help_server">Установка сервера</a>
         </div>
         <div class="panel-body collapse" id="pt_help_server">
-            <p><b>Нужна версия 1.4.2.</b> С 1.5.0 сервер Piper принимает текст по другому адресу, и эта версия модуля с ним не работает.</p>
+            <p>Подойдёт сервер Piper любой версии с 1.3.0: модуль сам определяет адрес синтеза. Проверено с 1.4.2 и 1.9.3.</p>
             <p>Команды для Debian и Ubuntu, от root:</p>
             <pre style="background:#e9ecef;padding:10px;border-radius:3px;font-size:12px">apt install -y python3-venv
 useradd --system --create-home --home-dir /opt/piper piper
 python3 -m venv /opt/piper/venv
-/opt/piper/venv/bin/pip install 'piper-tts[http]==1.4.2'
+/opt/piper/venv/bin/pip install 'piper-tts[http]>=1.9'
 mkdir -p /opt/piper/voices
-/opt/piper/venv/bin/python -m piper.download_voices --data-dir /opt/piper/voices ru_RU-irina-medium
+/opt/piper/venv/bin/python -m piper_tts.download_voices --data-dir /opt/piper/voices ru_RU-irina-medium
 chown -R piper:piper /opt/piper</pre>
             <p>Автозапуск — файл <code>/etc/systemd/system/piper.service</code>:</p>
             <pre style="background:#e9ecef;padding:10px;border-radius:3px;font-size:12px">[Unit]
@@ -413,7 +413,7 @@ After=network.target
 [Service]
 User=piper
 WorkingDirectory=/opt/piper
-ExecStart=/opt/piper/venv/bin/python -m piper.http_server -m ru_RU-irina-medium --data-dir /opt/piper/voices --host 0.0.0.0 --port 5000
+ExecStart=/opt/piper/venv/bin/python -m piper_tts.http_server -m ru_RU-irina-medium --data-dir /opt/piper/voices --host 0.0.0.0 --port 5000
 Restart=always
 
 [Install]
@@ -421,6 +421,7 @@ WantedBy=multi-user.target</pre>
             <pre style="background:#e9ecef;padding:10px;border-radius:3px;font-size:12px">systemctl daemon-reload
 systemctl enable --now piper
 curl http://localhost:5000/voices</pre>
+            <p>До версии 1.9.0 пакет назывался <code>piper</code>: вместо <code>piper_tts.http_server</code> был <code>piper.http_server</code>.</p>
         </div>
     </div>
 
@@ -431,7 +432,7 @@ curl http://localhost:5000/voices</pre>
         <div class="panel-body collapse" id="pt_help_connect">
             <p>Впишите в поле «Piper» адрес сервера, например <code>192.168.1.100:5000</code>, сохраните и выберите голос. Поля и кнопки локального движка скроются.</p>
             <p>Новый голос ставится на том же сервере, перезапуск не нужен — обновите страницу настроек:</p>
-            <pre style="background:#e9ecef;padding:10px;border-radius:3px;font-size:12px">/opt/piper/venv/bin/python -m piper.download_voices --data-dir /opt/piper/voices ru_RU-denis-medium</pre>
+            <pre style="background:#e9ecef;padding:10px;border-radius:3px;font-size:12px">/opt/piper/venv/bin/python -m piper_tts.download_voices --data-dir /opt/piper/voices ru_RU-denis-medium</pre>
         </div>
     </div>
 
@@ -450,7 +451,6 @@ curl http://localhost:5000/voices</pre>
                 <li>Щёлкните по странице: до первого нажатия браузер может блокировать звук.</li>
                 <li>Найдите <code>piper_tts.js</code> в исходном коде страницы. Нет — смотрите следующий раздел.</li>
                 <li>По HTTPS проверьте, что веб-сервер передаёт <code>/majordomo</code> на порт WebSocket.</li>
-                <li>Если порт WebSocket в ядре не 8001, вкладки, открытые по HTTP в локальной сети, не подключатся: плеер на обычных страницах ждёт 8001.</li>
             </ol>
         </div>
     </div>
@@ -479,7 +479,7 @@ curl http://localhost:5000/voices</pre>
             <ul>
                 <li>Нажмите «Проверить» на вкладке «Настройки» и посмотрите журнал MajorDoMo <code>piper_tts</code>.</li>
                 <li><code>model file not found</code> — голос не установлен или не выбран.</li>
-                <li>Удалённый Piper отвечает, но звука нет — проверьте его версию, нужна 1.4.2.</li>
+                <li><code>remote synthesis failed</code> — удалённый Piper не ответил или вернул ошибку, рядом указан её код.</li>
                 <li>Кнопки «Установить Piper» нет, хотя движок не установлен, — для этой системы нет готового движка или в поле «Piper» указан адрес.</li>
             </ul>
         </div>

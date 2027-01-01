@@ -33,9 +33,13 @@ ob_start(function ($buffer) {
     $jsFile = __DIR__ . '/../../templates/piper_tts/js/piper_tts.js';
     $jsVer = is_file($jsFile) ? (string)filemtime($jsFile) : (string)filemtime(__FILE__);
     $wsJs = '';
+    // The core has defined the port by the time the page is sent.
+    if (defined('WEBSOCKETS_PORT') && (int)WEBSOCKETS_PORT > 0) {
+        $wsJs = 'window.PIPER_WS_PORT=window.PIPER_WS_PORT||' . (int)WEBSOCKETS_PORT . ';';
+    }
     $wsUrl = trim((string)@file_get_contents(__DIR__ . '/../../cms/piper_tts/ws_url.txt'));
     if ($wsUrl !== '' && preg_match('#^wss?://[^\s]+$#i', $wsUrl)) {
-        $wsJs = 'window.PIPER_WS_URL=window.PIPER_WS_URL||' . json_encode($wsUrl, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) . ';';
+        $wsJs .= 'window.PIPER_WS_URL=window.PIPER_WS_URL||' . json_encode($wsUrl, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) . ';';
     }
     $root = defined('ROOTHTML') ? trim((string)ROOTHTML, '/') : '';
     $jsUrl = ($root !== '' ? '/' . $root : '') . '/templates/piper_tts/js/piper_tts.js?' . $jsVer;

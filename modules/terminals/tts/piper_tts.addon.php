@@ -11,77 +11,6 @@ if (!class_exists('piper_tts', false)) include_once DIR_MODULES . 'piper_tts/pip
 
 class piper_tts_tts extends tts_addon
 {
-    private $cfg = null;
-
-    private function loadConfig()
-    {
-        if ($this->cfg !== null) {
-            return $this->cfg;
-        }
-        $this->cfg = array(
-            'PIPER_BIN'        => '/usr/local/bin/piper',
-            'MODELS_DIR'       => '/opt/piper/voices',
-            'MODEL'            => 'ru_RU-irina-medium',
-            'LENGTH_SCALE'     => '0.95',
-            'SENTENCE_SILENCE' => '0.15',
-        );
-        $row = SQLSelectOne("SELECT DATA FROM project_modules WHERE NAME='piper_tts'");
-        if (!empty($row['DATA'])) {
-            $cfg = @unserialize($row['DATA']);
-            if (is_array($cfg)) {
-                foreach ($this->cfg as $k => $v) {
-                    if (!empty($cfg[$k])) {
-                        $this->cfg[$k] = $cfg[$k];
-                    }
-                }
-            }
-        }
-        // Модульному конфигу, как и основному модулю, достаётся «голое» имя
-        // голоса после переключения из удалённого режима: терминалам нужно
-        // собрать полный путь к .onnx, иначе Piper не найдёт модель.
-        $this->cfg['MODEL'] = $this->resolveModelPath($this->cfg['MODEL']);
-        return $this->cfg;
-    }
-
-    /**
-     * MODEL приводится к форме, нужной текущему режиму: удалённому серверу —
-     * имя голоса, локальному Piper — путь к .onnx внутри MODELS_DIR (голое имя
-     * иначе падает с PermissionError в рабочем каталоге piper). Всё, что уже
-     * в нужной форме, возвращается как есть.
-     */
-    private function resolveModelPath($model)
-    {
-        $model = trim((string)$model);
-        if ($model === '') {
-            return $model;
-        }
-        if ($this->isRemoteMode($this->cfg['PIPER_BIN'])) {
-            return strpos($model, '/') === false ? $model : basename($model, '.onnx');
-        }
-        if (strpos($model, '/') !== false) {
-            return $model;
-        }
-        $dir = trim((string)$this->cfg['MODELS_DIR']);
-        if ($dir === '') return $model;
-        $name = basename($model, '.onnx');
-        foreach (array($dir . '/' . $name . '/' . $name . '.onnx', $dir . '/' . $name . '.onnx') as $candidate) {
-            if (is_file($candidate)) return $candidate;
-        }
-        $found = glob($dir . '/*/' . $name . '.onnx');
-        if (is_array($found) && isset($found[0])) return $found[0];
-        $found = glob($dir . '/' . $name . '*.onnx');
-        if (is_array($found) && isset($found[0])) return $found[0];
-        return $model;
-    }
-
-    private function isRemoteMode($bin)
-    {
-        $bin = trim($bin);
-        if ($bin === '') return false;
-        if ($bin[0] === '/' || $bin[0] === '.' || strpos($bin, '\\') !== false) return false;
-        return (bool)preg_match('/[.:\d]/', $bin);
-    }
-
     /** Runs a shell command and waits for it (safe_exec of the core only queues it). */
     private function run($cmd, &$output = '')
     {
@@ -99,71 +28,6 @@ class piper_tts_tts extends tts_addon
             $cache[$cmd] = $this->run('command -v ' . escapeshellarg($cmd) . ' 2>/dev/null') === 0;
         }
         return $cache[$cmd];
-    }
-
-    /**
-     * Нормализация текста (числа, единицы, часовые пояса) и очистка пунктуации
-     * берутся из основного модуля, чтобы терминалы и браузер звучали одинаково.
-     */
-    private function prepare($phrase)
-    {
-        $file = DIR_MODULES . 'piper_tts/piper_tts.class.php';
-        if (file_exists($file)) {
-            include_once $file;
-            if (class_exists('piper_tts', false)) {
-                $text = piper_tts::cleanText($phrase);
-                if ($text !== '') {
-                    return $text;
-                }
-            }
-        }
-        return trim(preg_replace('/\s+/u', ' ', (string)$phrase));
-    }
-
-    private function synthesizeLocal($cfg, $text, $wav)
-    {
-        $run = PiperEngine::command($cfg['PIPER_BIN']);
-        $txt = $wav . '.txt';
-        file_put_contents($txt, $text);
-        $cmd = $run .
-            ' --model ' . escapeshellarg($cfg['MODEL']) .
-            ' --length-scale ' . escapeshellarg($cfg['LENGTH_SCALE']) .
-            ' --sentence-silence ' . escapeshellarg($cfg['SENTENCE_SILENCE']) .
-            ' --output-file ' . escapeshellarg($wav) . ' < ' . escapeshellarg($txt) . ' 2>&1';
-        $rc = $this->run($cmd, $out);
-        @unlink($txt);
-        if ($rc !== 0) DebMes('piper_tts: piper rc=' . $rc . ' ' . substr($out, 0, 300), 'terminals');
-        return $rc === 0 && file_exists($wav) && filesize($wav) > 0;
-    }
-
-    private function synthesizeRemote($cfg, $text, $wav)
-    {
-        $addr = $cfg['PIPER_BIN'];
-        if (strpos($addr, ':') === false) {
-            $addr .= ':5000';
-        }
-        $payload = json_encode(array(
-            'text' => $text,
-            'voice' => $cfg['MODEL'],
-            'length_scale' => (float)$cfg['LENGTH_SCALE'],
-        ));
-        $fp = fopen($wav, 'w');
-        if (!$fp) return false;
-        $ch = curl_init("http://$addr/");
-        curl_setopt_array($ch, array(
-            CURLOPT_POST => true,
-            CURLOPT_POSTFIELDS => $payload,
-            CURLOPT_HTTPHEADER => array('Content-Type: application/json'),
-            CURLOPT_RETURNTRANSFER => false,
-            CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_TIMEOUT => 120,
-            CURLOPT_CONNECTTIMEOUT => 5,
-            CURLOPT_FILE => $fp,
-        ));
-        $res = curl_exec($ch);
-        curl_close($ch);
-        fclose($fp);
-        return $res !== false && file_exists($wav) && filesize($wav) > 0;
     }
 
     /**
@@ -191,39 +55,16 @@ class piper_tts_tts extends tts_addon
         return false;
     }
 
+    /** The same file as for the browser: dictionary, loudness, leading silence and cache. */
     private function playPhraseDirect($phrase)
     {
-        $cfg = $this->loadConfig();
-        $text = $this->prepare($phrase);
-        if ($text === '') {
+        $module = new piper_tts();
+        $file = $module->speechFile($phrase);
+        if ($file === null) {
+            DebMes('piper_tts: synthesis failed, see the piper_tts log', 'terminals');
             return false;
         }
-
-        $remote = $this->isRemoteMode($cfg['PIPER_BIN']);
-        if (!$remote && !is_executable($cfg['PIPER_BIN'])) {
-            DebMes('piper_tts: piper not executable', 'terminals');
-            return false;
-        }
-
-        $base = tempnam(sys_get_temp_dir(), 'piper_');
-        $wav = $base . '.wav';
-        // tempnam уже создал файл; синтезатору нужен путь без .wav,
-        // поэтому временный файл убираем сразу.
-        @unlink($base);
-
-        $ok = $remote
-            ? $this->synthesizeRemote($cfg, $text, $wav)
-            : $this->synthesizeLocal($cfg, $text, $wav);
-
-        if (!$ok) {
-            if (file_exists($wav)) @unlink($wav);
-            DebMes('piper_tts: synthesis failed', 'terminals');
-            return false;
-        }
-
-        $played = $this->playFile($wav);
-        @unlink($wav);
-        return $played;
+        return $this->playFile($file);
     }
 
     /**

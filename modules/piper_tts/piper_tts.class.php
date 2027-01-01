@@ -1125,7 +1125,7 @@ class piper_tts extends module
             $out['IMPORT_FAILED'] = $this->e(base64_decode(strtr((string)gr('ifail'), '-_', '+/')) ?: '');
         }
         $out['TAB_HELP'] = ($tab == 'help') ? '1' : '0';
-        $out['VERSION'] = '2027.01.01.6';
+        $out['VERSION'] = '2027.01.01.7';
 
         if ($this->view_mode == 'dict_import') {
             $this->redirect('?action=piper_tts&tab=dict&' . $this->importDict());
@@ -1485,7 +1485,8 @@ class piper_tts extends module
 
     private function requestRemoteSynthesis($text, $path)
     {
-        $addr = $this->getRemoteAddr();
+        // /synthesize since piper1-gpl 1.5.0, / before it. The one that works is remembered.
+        static $endpoint = null;
         // Noise settings are not sent: the voice has its own.
         $payload = json_encode(array(
             'text' => $text,
@@ -1493,30 +1494,38 @@ class piper_tts extends module
             'length_scale' => (float)$this->config['LENGTH_SCALE'],
         ));
         CreateDir(dirname($path));
-        $fp = @fopen($path, 'w');
-        if ($fp === false) {
-            if (function_exists('DebMes')) DebMes("piper_tts: cannot open $path for writing", 'piper_tts');
-            return false;
+        foreach ($endpoint !== null ? array($endpoint) : array('/synthesize', '/') as $uri) {
+            $fp = @fopen($path, 'w');
+            if ($fp === false) {
+                $this->log("cannot open $path for writing");
+                return false;
+            }
+            $ch = curl_init('http://' . $this->getRemoteAddr() . $uri);
+            curl_setopt_array($ch, array(
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => $payload,
+                CURLOPT_HTTPHEADER => array('Content-Type: application/json'),
+                CURLOPT_RETURNTRANSFER => false,
+                CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_TIMEOUT => 120,
+                CURLOPT_CONNECTTIMEOUT => 5,
+                CURLOPT_FILE => $fp,
+            ));
+            $res = curl_exec($ch);
+            $err = curl_error($ch);
+            $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            fclose($fp);
+            clearstatcache(true, $path);
+            if ($res !== false && $http === 200 && @file_get_contents($path, false, null, 0, 4) === 'RIFF') {
+                $endpoint = $uri;
+                return true;
+            }
+            @unlink($path);
+            if ($http !== 404 && $http !== 405) break;
         }
-        $ch = curl_init("http://$addr/");
-        curl_setopt_array($ch, array(
-            CURLOPT_POST => true,
-            CURLOPT_POSTFIELDS => $payload,
-            CURLOPT_HTTPHEADER => array('Content-Type: application/json'),
-            CURLOPT_RETURNTRANSFER => false,
-            CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_TIMEOUT => 120,
-            CURLOPT_CONNECTTIMEOUT => 5,
-            CURLOPT_FILE => $fp,
-        ));
-        $res = curl_exec($ch);
-        $err = curl_error($ch);
-        curl_close($ch);
-        fclose($fp);
-        if ($res === false && function_exists('DebMes')) {
-            DebMes("piper_tts: remote synthesis failed: $err", 'piper_tts');
-        }
-        return $res !== false && file_exists($path) && filesize($path) > 0;
+        $this->log("remote synthesis failed: HTTP $http" . ($err !== '' ? ", $err" : ''));
+        return false;
     }
 
     /**
@@ -2078,6 +2087,7 @@ EOD;
             exec($cmd . ' 2>&1', $out, $ret);
             @unlink($txt);
             $ok = ($ret === 0 && file_exists($path));
+            if (!$ok) $this->log('piper rc=' . $ret . ' ' . substr(trim(implode(' ', $out)), 0, 300));
         }
 
         if (!$ok) {
@@ -2199,27 +2209,8 @@ EOD;
             $destination = $details['destination'];
         }
 
-        $cacheDir = $this->config['CACHE_DIR'];
-        $useCache = (int)$this->config['USE_CACHE'] === 1;
-        $md5 = md5($this->getCacheKey($message));
-        $wavFile = $cacheDir . '/piper_tts_' . $md5 . '.wav';
-
-        CreateDir($cacheDir);
-
-        if (!$useCache || !file_exists($wavFile)) {
-            $this->synthesizeToFile($message, $wavFile);
-        } elseif ((int)$this->config['CACHE_CLEANUP'] === 1) {
-            @touch($wavFile);
-        }
-
-        if ((int)$this->config['CACHE_CLEANUP'] === 1) {
-            $this->cleanupCache();
-        }
-
-        if (!file_exists($wavFile)) {
-            if (function_exists('DebMes')) DebMes("piper_tts: wav not found after synthesis", 'piper_tts');
-            return;
-        }
+        $wavFile = $this->speechFile($message);
+        if ($wavFile === null) return;
 
         // CACHE_DIR — это путь в файловой системе, а DOCUMENT_ROOT в CLI-контексте
         // существует, но пуст, из-за чего в браузер уходил абсолютный путь ФС.
@@ -2260,6 +2251,43 @@ EOD;
             DebMes("piper_tts: postToWebSocket result=" . ($result === false ? 'false' : 'ok') .
                 " ws_port=" . $this->getWsPort() . " url=$url", 'piper_tts');
         }
+    }
+
+    /**
+     * Ready WAV for a message: from the cache or synthesized now. null on failure.
+     * sayTo() comes to the module and to the terminals addon at the same time:
+     * the second one waits and takes the file of the first.
+     */
+    public function speechFile($message)
+    {
+        $this->getConfig();
+        $started = time();
+        $useCache = (int)$this->config['USE_CACHE'] === 1;
+        $cleanup = (int)$this->config['CACHE_CLEANUP'] === 1;
+        $md5 = md5($this->getCacheKey($message));
+        $wavFile = $this->config['CACHE_DIR'] . '/piper_tts_' . $md5 . '.wav';
+        CreateDir($this->config['CACHE_DIR']);
+
+        $lock = @fopen(sys_get_temp_dir() . '/piper_tts_synth_' . $md5[0] . '.lock', 'c');
+        if ($lock) @flock($lock, LOCK_EX);
+        clearstatcache(true, $wavFile);
+        if (is_file($wavFile) && ($useCache || filemtime($wavFile) >= $started)) {
+            if ($cleanup) @touch($wavFile);
+        } else {
+            // Written aside: the old file may be playing.
+            $new = $this->config['CACHE_DIR'] . '/piper_tts_' . $md5 . '.new.wav';
+            @unlink($new);
+            $this->synthesizeToFile($message, $new);
+            clearstatcache(true, $new);
+            if (!is_file($new) || !@rename($new, $wavFile)) $wavFile = null;
+        }
+        if ($lock) {
+            @flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+        if ($cleanup) $this->cleanupCache();
+        if ($wavFile === null) $this->log('wav not found after synthesis');
+        return $wavFile;
     }
 
     private function cleanupCache()
