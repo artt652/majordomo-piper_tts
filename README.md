@@ -6,7 +6,7 @@
 
 Русские голоса: Ирина, Руслан, Денис, Дмитрий ([rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices)) и Лука ([superkeka/piper-tts-luka](https://huggingface.co/superkeka/piper-tts-luka)). Модели скачиваются нажатием одной кнопки.
 
-Эта версия — ветка [`feat/prebuilt-engine`](https://github.com/artt652/majordomo-piper_tts/tree/feat/prebuilt-engine) форка [artt652/majordomo-piper_tts](https://github.com/artt652/majordomo-piper_tts). Исходный модуль — [golnet1/majordomo-piper_tts](https://github.com/golnet1/majordomo-piper_tts) (Олег Малов).
+Эта версия — ветка [`prebuilt-engine`](https://github.com/artt652/majordomo-piper_tts/tree/prebuilt-engine) форка [artt652/majordomo-piper_tts](https://github.com/artt652/majordomo-piper_tts). Исходный модуль — [golnet1/majordomo-piper_tts](https://github.com/golnet1/majordomo-piper_tts) (Олег Малов).
 
 ---
 
@@ -57,7 +57,7 @@
 
 ### 1. Установить модуль
 
-Скачайте [архив ветки](https://github.com/artt652/majordomo-piper_tts/archive/refs/heads/feat/prebuilt-engine.tar.gz) и загрузите его в админ-панели MajorDoMo через форму установки модуля из архива.
+Скачайте [архив ветки](https://github.com/artt652/majordomo-piper_tts/archive/refs/heads/prebuilt-engine.tar.gz) и загрузите его в админ-панели MajorDoMo через форму установки модуля из архива.
 
 > Либо скопируйте файлы вручную в корень сайта (например, `/var/www/html`), сохраняя пути:
 > ```
