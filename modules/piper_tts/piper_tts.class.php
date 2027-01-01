@@ -1,6 +1,7 @@
 <?php
 
 require_once dirname(__FILE__) . '/lib/dictionary.php';
+require_once dirname(__FILE__) . '/lib/numbers.php';
 require_once dirname(__FILE__) . '/lib/wav.php';
 require_once dirname(__FILE__) . '/lib/engine.php';
 
@@ -18,7 +19,7 @@ class piper_tts extends module
     // Версия правил предобработки текста (cleanText/preprocessText). Входит в
     // ключ кэша озвучки: при правке правил старые WAV перестают
     // переиспользоваться. Увеличивайте при изменениях preprocessText/cleanText.
-    const TEXT_VERSION = '2';
+    const TEXT_VERSION = '3';
 
     // Кнопка «Обновить Piper» показывается только когда обновление реально
     // есть или движок не запускается. Проверка версии на PyPI кэшируется
@@ -120,8 +121,10 @@ class piper_tts extends module
         if (!isset($this->config['USE_CACHE'])) {
             $this->config['USE_CACHE'] = '1';
         }
-        if (!isset($this->config['CACHE_DIR'])) {
-            $this->config['CACHE_DIR'] = '/var/www/html/cms/cached/voice';
+        // The old default was always under /var/www/html, wrong for any other site root.
+        $cacheDir = (defined('ROOT') ? rtrim(ROOT, '/\\') : '/var/www/html') . '/cms/cached/voice';
+        if (empty($this->config['CACHE_DIR']) || $this->config['CACHE_DIR'] === '/var/www/html/cms/cached/voice') {
+            $this->config['CACHE_DIR'] = $cacheDir;
         }
         if (!isset($this->config['CACHE_CLEANUP'])) {
             $this->config['CACHE_CLEANUP'] = '0';
@@ -532,7 +535,7 @@ class piper_tts extends module
      */
     private function sanitizeVoice($voice)
     {
-        $allowed = array('irina', 'denis', 'dmitri', 'ruslan', 'luka');
+        $allowed = array('irina', 'denis', 'dmitri', 'ruslan', 'natasha', 'luka');
         return in_array($voice, $allowed, true) ? $voice : null;
     }
 
@@ -686,6 +689,7 @@ class piper_tts extends module
             'denis'  => array('quality' => 'medium', 'repo' => 'rhasspy'),
             'dmitri' => array('quality' => 'medium', 'repo' => 'rhasspy'),
             'ruslan' => array('quality' => 'medium', 'repo' => 'rhasspy'),
+            'natasha' => array('quality' => 'medium', 'repo' => 'rhasspy'),
             'luka'   => array('quality' => 'medium', 'repo' => 'luka'),
         );
 
@@ -1006,8 +1010,7 @@ class piper_tts extends module
             }
             // Отдаём корнево-относительный путь: BASE_URL на сервере может быть
             // настроен на 127.0.0.1, и тогда браузер пользователя его не откроет.
-            $url = str_replace(rtrim(ROOT, '/'), '', $path);
-            if ($url === '' || $url[0] !== '/') $url = '/' . ltrim($url, '/');
+            $url = self::siteUrl(str_replace(rtrim(ROOT, '/'), '', $path));
             echo json_encode(array('ok' => true, 'audio' => $url));
             exit;
         }
@@ -1115,7 +1118,7 @@ class piper_tts extends module
             $out['IMPORT_FAILED'] = $this->e(base64_decode(strtr((string)gr('ifail'), '-_', '+/')) ?: '');
         }
         $out['TAB_HELP'] = ($tab == 'help') ? '1' : '0';
-        $out['VERSION'] = '2027.01.01.3';
+        $out['VERSION'] = '2027.01.01.4';
 
         if ($this->view_mode == 'dict_import') {
             $this->redirect('?action=piper_tts&tab=dict&' . $this->importDict());
@@ -1171,34 +1174,7 @@ class piper_tts extends module
 
     public static function numberToText($n)
     {
-        $n = (int)$n;
-        if ($n === 0) return 'ноль';
-        $units = array('', 'один', 'два', 'три', 'четыре', 'пять', 'шесть', 'семь', 'восемь', 'девять');
-        $unitsFem = array('', 'одна', 'две', 'три', 'четыре', 'пять', 'шесть', 'семь', 'восемь', 'девять');
-        $teens = array('десять', 'одиннадцать', 'двенадцать', 'тринадцать', 'четырнадцать', 'пятнадцать', 'шестнадцать', 'семнадцать', 'восемнадцать', 'девятнадцать');
-        $tens = array('', '', 'двадцать', 'тридцать', 'сорок', 'пятьдесят', 'шестьдесят', 'семьдесят', 'восемьдесят', 'девяносто');
-        $hundreds = array('', 'сто', 'двести', 'триста', 'четыреста', 'пятьсот', 'шестьсот', 'семьсот', 'восемьсот', 'девятьсот');
-        $result = '';
-        if ($n >= 1000) {
-            $th = (int)($n / 1000);
-            $result .= $unitsFem[$th] . ' тысяча ';
-            $n %= 1000;
-        }
-        if ($n >= 100) {
-            $result .= $hundreds[(int)($n / 100)] . ' ';
-            $n %= 100;
-        }
-        if ($n >= 20) {
-            $result .= $tens[(int)($n / 10)] . ' ';
-            $n %= 10;
-        } elseif ($n >= 10) {
-            $result .= $teens[$n - 10] . ' ';
-            $n = 0;
-        }
-        if ($n > 0) {
-            $result .= $units[$n] . ' ';
-        }
-        return trim($result);
+        return PiperNumbers::cardinal($n);
     }
 
     /**
@@ -1268,25 +1244,7 @@ class piper_tts extends module
 
     public static function expandDecimal($str)
     {
-        if (!preg_match('/^(\d+)[.,](\d+)$/', $str, $m)) {
-            return $str;
-        }
-        $whole = (int)$m[1];
-        $frac = $m[2];
-        $fracInt = (int)$frac;
-        if ($fracInt === 0) {
-            return self::numberToText($whole);
-        }
-        $wholeText = self::numberToText($whole);
-        if (strlen($frac) === 1 && $fracInt === 5) {
-            return $wholeText . ' с половиной';
-        }
-        if (strlen($frac) === 1) {
-            $fracText = self::numberToText($fracInt);
-            $fracWord = self::pluralize($fracInt, array('десятая', 'десятых', 'десятых'));
-            return $wholeText . ' целых ' . $fracText . ' ' . $fracWord;
-        }
-        return $wholeText . ' целых ' . self::numberToText($fracInt);
+        return preg_match('/^(\d+)[.,](\d+)$/', $str, $m) ? PiperNumbers::decimal($m[1], $m[2]) : $str;
     }
 
     /**
@@ -1321,6 +1279,8 @@ class piper_tts extends module
      */
     private static function preprocessNumbers($text)
     {
+        $text = PiperNumbers::apply($text);
+
         // «~» перед числом — «примерно»: «~86%» → «примерно 86 процентов».
         $text = preg_replace("/[\x7E\x{FF5E}\x{223C}]\s*(?=[+-]?\d)/u", 'примерно ', $text);
 
@@ -1332,7 +1292,7 @@ class piper_tts extends module
             return self::numberWithUnit($m[1], array('метр', 'метра', 'метров')) . ' в секунду';
         }, $text);
 
-        $text = preg_replace_callback('/(\d+(?:[.,]\d+)?)\s*°\s*C/ui', function($m) {
+        $text = preg_replace_callback('/(\d+(?:[.,]\d+)?)\s*°\s*[CС](?![\p{L}\p{N}])/ui', function($m) {
             return self::numberWithUnit($m[1], array('градус', 'градуса', 'градусов'));
         }, $text);
 
@@ -1361,11 +1321,11 @@ class piper_tts extends module
             7 => 'лос-анджелесу', 8 => 'анкориджу', 9 => 'гавайям',
             10 => 'острову пасхи',
         );
-        $text = preg_replace_callback('/\bUTC([+-]\d{1,2})\b/u', function($m) use ($tzPos, $tzNeg) {
+        $text = preg_replace_callback('/(?:(?<!\p{L})по\s+)?\bUTC([+-]\d{1,2})\b/u', function($m) use ($tzPos, $tzNeg) {
             $offset = (int)$m[1];
             if ($offset >= 0 && isset($tzPos[$offset])) return 'по ' . $tzPos[$offset];
             if ($offset < 0 && isset($tzNeg[-$offset])) return 'по ' . $tzNeg[-$offset];
-            return 'UTC' . $m[1];
+            return $m[0];
         }, $text);
 
         return $text;
@@ -2208,6 +2168,13 @@ EOD;
         return false;
     }
 
+    /** Path inside the site root to a URL path, also when the site is in a subdirectory. */
+    private static function siteUrl($path)
+    {
+        $root = defined('ROOTHTML') ? trim((string)ROOTHTML, '/') : '';
+        return ($root !== '' ? '/' . $root : '') . '/' . ltrim(str_replace('\\', '/', $path), '/');
+    }
+
     function processSubscription($event, &$details)
     {
         $this->getConfig();
@@ -2262,8 +2229,7 @@ EOD;
                 : '/var/www/html';
             $webPath = str_replace($docRoot, '', $wavFile);
         }
-        $webPath = str_replace('\\', '/', $webPath);
-        $url = '/' . ltrim($webPath, '/');
+        $url = self::siteUrl($webPath);
 
         if ($event == 'SAYTO' && $destination !== '') {
             $level = isset($details['level']) ? $details['level'] : (isset($details['IMPORTANCE']) ? $details['IMPORTANCE'] : 0);

@@ -4,7 +4,7 @@
 
 Превращает любой текст в речь через **Piper** — нейросетевой синтезатор, работающий локально на CPU. Аудио передаётся в браузер через WebSocket и воспроизводится без задержек.
 
-Русские голоса: Ирина, Руслан, Денис, Дмитрий ([rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices)) и Лука ([superkeka/piper-tts-luka](https://huggingface.co/superkeka/piper-tts-luka)). Модели скачиваются нажатием одной кнопки.
+Русские голоса: Ирина, Руслан, Денис, Дмитрий, Наташа ([rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices)) и Лука ([superkeka/piper-tts-luka](https://huggingface.co/superkeka/piper-tts-luka)). Модели скачиваются нажатием одной кнопки.
 
 Эта версия — ветка [`prebuilt-engine`](https://github.com/artt652/majordomo-piper_tts/tree/prebuilt-engine) форка [artt652/majordomo-piper_tts](https://github.com/artt652/majordomo-piper_tts). Исходный модуль — [golnet1/majordomo-piper_tts](https://github.com/golnet1/majordomo-piper_tts) (Олег Малов).
 
@@ -20,7 +20,7 @@
 - 🗂️ Очередь воспроизведения — одновременные сообщения не накладываются друг на друга
 - 📥 Установка/удаление голосовых моделей из админ-панели
 - 📊 Прогресс-бар при загрузке моделей
-- 📖 Словарь произношения, числа и единицы измерения прописью
+- 📖 Словарь произношения; числа, единицы измерения, даты, время, телефоны, IP-адреса и версии читаются словами
 - 📡 Локальный движок или удалённый Piper по HTTP
 - 🔈 Озвучка на терминалах MajorDoMo и из динамика сервера; на Android плеер ставится вместе с движком
 - 🔄 Установка готового движка Piper ([artt652/piper-engine](https://github.com/artt652/piper-engine)) кнопкой: без root, Python и pip
@@ -167,6 +167,7 @@ sayTo('Текст', 2, 'имя терминала');  // на терминале
 │   ├── lib/
 │   │   ├── engine.php         — платформа, загрузка и запуск движка
 │   │   ├── wav.php            — громкость, паузы и склейка WAV без FFmpeg
+│   │   ├── numbers.php        — чтение дат, времени, телефонов, IP и чисел (правила Simkai, PR 3 в golnet1)
 │   │   └── dictionary.php     — словарь и нормализация текста
 │   └── native/sources.tsv     — список файлов движка с sha256
 ├── modules/terminals/tts/

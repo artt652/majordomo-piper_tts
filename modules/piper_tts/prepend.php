@@ -37,7 +37,9 @@ ob_start(function ($buffer) {
     if ($wsUrl !== '' && preg_match('#^wss?://[^\s]+$#i', $wsUrl)) {
         $wsJs = 'window.PIPER_WS_URL=window.PIPER_WS_URL||' . json_encode($wsUrl, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) . ';';
     }
-    $script = '<script>' . $wsJs . 'if(window.top===window.self){var s=document.createElement("script");s.src="/templates/piper_tts/js/piper_tts.js?' . $jsVer . '";document.body.appendChild(s)}</script>';
+    $root = defined('ROOTHTML') ? trim((string)ROOTHTML, '/') : '';
+    $jsUrl = ($root !== '' ? '/' . $root : '') . '/templates/piper_tts/js/piper_tts.js?' . $jsVer;
+    $script = '<script>' . $wsJs . 'if(window.top===window.self){var s=document.createElement("script");s.src=' . json_encode($jsUrl, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES) . ';document.body.appendChild(s)}</script>';
     $buffer = substr_replace($buffer, $script . "\n</body>", $pos, 7);
     if ($isGzip) {
         $buffer = gzencode($buffer);
