@@ -73,6 +73,19 @@
     <span class="help-block"><#LANG_PIPER_TTS_USE_FFMPEG_HINT#></span>
    </div>
   </div>
+[#if IS_REMOTE=""#]
+  <div class="form-group">
+   <label class="control-label col-lg-4"><#LANG_PIPER_TTS_THREADS#></label>
+   <div class="col-lg-6">
+    <select name="threads" class="form-control">
+[#begin THREADS_LIST#]
+     <option value="[#VALUE#]" [#SELECTED#]>[#TITLE#]</option>
+[#end THREADS_LIST#]
+    </select>
+    <span class="help-block"><#LANG_PIPER_TTS_THREADS_HINT#></span>
+   </div>
+  </div>
+[#endif#]
   <div class="form-group">
    <div class="col-lg-offset-4 col-lg-6">
     <div class="checkbox">

@@ -24,6 +24,7 @@ class piper_tts_tts extends tts_addon
             'MODEL'            => 'ru_RU-irina-medium',
             'LENGTH_SCALE'     => '0.95',
             'SENTENCE_SILENCE' => '0.15',
+            'THREADS'          => '0',
         );
         $row = SQLSelectOne("SELECT DATA FROM project_modules WHERE NAME='piper_tts'");
         if (!empty($row['DATA'])) {
@@ -130,6 +131,7 @@ class piper_tts_tts extends tts_addon
             ' --length-scale ' . escapeshellarg($cfg['LENGTH_SCALE']) .
             ' --sentence-silence ' . escapeshellarg($cfg['SENTENCE_SILENCE']) .
             ' --noise-scale 0.667 --noise-w 0.8' .
+            PiperEngine::threadsArg($cfg['PIPER_BIN'], $cfg['THREADS']) .
             ' --output-file ' . escapeshellarg($wav) . ' < ' . escapeshellarg($txt) . ' 2>&1';
         $rc = $this->run($cmd, $out);
         @unlink($txt);
