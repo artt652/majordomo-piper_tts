@@ -100,7 +100,7 @@ class PiperDictionary
     {
         $type = (string)$r['MATCH_TYPE'];
         $pat = (string)$r['PATTERN'];
-        $rep = PiperStress::fromPlus((string)$r['REPLACEMENT']);
+        $rep = PiperStress::fromMarks((string)$r['REPLACEMENT']);
         $cs = (int)$r['CASE_SENSITIVE'] === 1;
         if (self::validate($type, $pat, $rep) !== null) return null;
         $flags = 'u' . ($cs ? '' : 'i');

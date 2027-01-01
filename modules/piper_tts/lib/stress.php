@@ -28,9 +28,12 @@ class PiperStress
         return $text;
     }
 
-    /** "з+амок" -> "за́мок". */
-    public static function fromPlus($s)
+    /** Stress marks of the dictionary: "з+амок" and "зАмок" -> "за́мок". */
+    public static function fromMarks($s)
     {
-        return preg_replace('/\+([аеёиоуыэюяАЕЁИОУЫЭЮЯ])/u', '$1' . self::MARK, $s);
+        $s = preg_replace('/\+([аеёиоуыэюяАЕЁИОУЫЭЮЯ])/u', '$1' . self::MARK, $s);
+        return preg_replace_callback('/(?<=\p{Ll})([АЕЁИОУЫЭЮЯ])(?![\p{Lu}\x{0301}])/u', function ($m) {
+            return strtr($m[1], array('А' => 'а', 'Е' => 'е', 'Ё' => 'ё', 'И' => 'и', 'О' => 'о', 'У' => 'у', 'Ы' => 'ы', 'Э' => 'э', 'Ю' => 'ю', 'Я' => 'я')) . self::MARK;
+        }, $s);
     }
 }
