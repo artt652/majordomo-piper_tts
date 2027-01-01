@@ -126,9 +126,6 @@ class piper_tts extends module
         if (!isset($this->config['CACHE_CLEANUP'])) {
             $this->config['CACHE_CLEANUP'] = '0';
         }
-        if (!isset($this->config['THREADS'])) {
-            $this->config['THREADS'] = '0';
-        }
         if (!isset($this->config['USE_FFMPEG'])) {
             $this->config['USE_FFMPEG'] = '0';
         }
@@ -1049,14 +1046,6 @@ class piper_tts extends module
         $out['USE_CACHE'] = $this->config['USE_CACHE'] ? 'checked' : '';
         $out['CACHE_DIR'] = $this->e($this->config['CACHE_DIR']);
         $out['CACHE_CLEANUP'] = $this->config['CACHE_CLEANUP'] ? 'checked' : '';
-        $out['THREADS_LIST'] = array();
-        foreach (array_unique(array_merge(range(0, 4), array(6, 8, (int)$this->config['THREADS']))) as $n) {
-            $out['THREADS_LIST'][] = array(
-                'VALUE' => $n,
-                'TITLE' => $n ? $n : LANG_PIPER_TTS_THREADS_AUTO,
-                'SELECTED' => $n === (int)$this->config['THREADS'] ? 'selected' : '',
-            );
-        }
         $out['USE_FFMPEG'] = $this->config['USE_FFMPEG'] ? 'checked' : '';
         $out['WS_PORT'] = $this->e($this->getWsPort());
         $out['WS_URL'] = $this->e($this->config['WS_URL']);
@@ -1126,7 +1115,7 @@ class piper_tts extends module
             $out['IMPORT_FAILED'] = $this->e(base64_decode(strtr((string)gr('ifail'), '-_', '+/')) ?: '');
         }
         $out['TAB_HELP'] = ($tab == 'help') ? '1' : '0';
-        $out['VERSION'] = '2027.01.01.2';
+        $out['VERSION'] = '2027.01.01.3';
 
         if ($this->view_mode == 'dict_import') {
             $this->redirect('?action=piper_tts&tab=dict&' . $this->importDict());
@@ -1153,7 +1142,6 @@ class piper_tts extends module
             $this->config['SENTENCE_SILENCE'] = gr('sentence_silence', $this->config['SENTENCE_SILENCE']);
             $this->config['LEAD_SILENCE'] = sprintf('%.1f', max(0.0, min(5.0, (float)gr('lead_silence', $this->config['LEAD_SILENCE']))));
             $this->config['USE_CACHE'] = gr('use_cache', 0) ? 1 : 0;
-            $this->config['THREADS'] = max(0, min(64, (int)gr('threads', $this->config['THREADS'])));
             $this->config['USE_FFMPEG'] = gr('use_ffmpeg', 0) ? 1 : 0;
             $this->config['CACHE_DIR'] = gr('cache_dir', $this->config['CACHE_DIR']);
             $this->config['CACHE_CLEANUP'] = gr('cache_cleanup', 0) ? 1 : 0;
@@ -2122,7 +2110,6 @@ EOD;
                 ' --length-scale ' . escapeshellarg($ls) .
                 ' --sentence-silence ' . escapeshellarg($ss) .
                 ' --noise-scale 0.667 --noise-w 0.8' .
-                PiperEngine::threadsArg($bin, $this->config['THREADS']) .
                 ' --output-file ' . escapeshellarg($path) .
                 ' < ' . escapeshellarg($txt);
             exec($cmd . ' 2>&1', $out, $ret);

@@ -203,15 +203,6 @@ class PiperEngine
         return $cmd;
     }
 
-    /** ' --threads N' when set and $bin is an installed engine that knows the option. */
-    public static function threadsArg($bin, $threads)
-    {
-        $threads = (int)$threads;
-        if ($threads < 1 || self::trimDir(dirname($bin)) !== self::binDir()) return '';
-        $j = @json_decode((string)@file_get_contents(self::baseDir() . '/' . self::MARK), true);
-        return is_array($j) && !empty($j['threads']) ? ' --threads ' . min($threads, 64) : '';
-    }
-
     /** Runs $bin --help; null when it works, else the reason. */
     public static function probe($bin)
     {
@@ -279,7 +270,7 @@ class PiperEngine
                     else @file_put_contents($base . '/.bindir', $dir);
                     @file_put_contents($base . '/' . self::MARK, json_encode(array(
                         'platform' => $plat, 'release' => self::release(), 'bin' => $dir . '/' . self::binName(),
-                        'linker' => $linker, 'threads' => 1, 't' => time())));
+                        'linker' => $linker, 't' => time())));
                     call_user_func($log, 'движок запускается: ' . $dir . '/' . self::binName() . ($linker !== '' ? ' (через ' . $linker . ')' : ''));
                     return $dir . '/' . self::binName();
                 }
