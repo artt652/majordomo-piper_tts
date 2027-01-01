@@ -248,6 +248,12 @@ class piper_tts extends module
         return PiperEngine::trimDir(dirname($bin)) === PiperEngine::binDir();
     }
 
+    /** Engine release for cache keys: another engine may pronounce words differently. */
+    private function engineRelease()
+    {
+        return !$this->isRemoteMode() && $this->isEngineBinary($this->config['PIPER_BIN']) ? PiperEngine::installedRelease() : '';
+    }
+
     private function log($msg)
     {
         if (function_exists('DebMes')) DebMes('piper_tts: ' . $msg, 'piper_tts');
@@ -999,6 +1005,7 @@ class piper_tts extends module
                 $this->config['SENTENCE_SILENCE'],
                 $this->getLeadSilence(),
                 self::TEXT_VERSION,
+                $this->engineRelease(),
             )));
             $path = $dir . '/piper_dict_' . $key . '.wav';
             if (!is_file($path) || filesize($path) == 0) {
@@ -1118,7 +1125,7 @@ class piper_tts extends module
             $out['IMPORT_FAILED'] = $this->e(base64_decode(strtr((string)gr('ifail'), '-_', '+/')) ?: '');
         }
         $out['TAB_HELP'] = ($tab == 'help') ? '1' : '0';
-        $out['VERSION'] = '2027.01.01.5';
+        $out['VERSION'] = '2027.01.01.6';
 
         if ($this->view_mode == 'dict_import') {
             $this->redirect('?action=piper_tts&tab=dict&' . $this->importDict());
@@ -2139,6 +2146,7 @@ EOD;
             . $this->cacheKeyPart($this->getLeadSilence())
             . $this->cacheKeyPart('dict=' . PiperDictionary::stamp($this->activeDictRules()))
             . $this->cacheKeyPart('text=' . self::TEXT_VERSION)
+            . $this->cacheKeyPart('engine=' . $this->engineRelease())
             . ($this->useFfmpeg() ? $this->cacheKeyPart('post=ffmpeg') : '');
     }
 
