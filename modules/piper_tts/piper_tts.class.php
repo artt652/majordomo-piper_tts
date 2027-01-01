@@ -2,6 +2,7 @@
 
 require_once dirname(__FILE__) . '/lib/dictionary.php';
 require_once dirname(__FILE__) . '/lib/numbers.php';
+require_once dirname(__FILE__) . '/lib/stress.php';
 require_once dirname(__FILE__) . '/lib/wav.php';
 require_once dirname(__FILE__) . '/lib/engine.php';
 
@@ -19,7 +20,7 @@ class piper_tts extends module
     // Версия правил предобработки текста (cleanText/preprocessText). Входит в
     // ключ кэша озвучки: при правке правил старые WAV перестают
     // переиспользоваться. Увеличивайте при изменениях preprocessText/cleanText.
-    const TEXT_VERSION = '4';
+    const TEXT_VERSION = '5';
 
     // Кнопка «Обновить Piper» показывается только когда обновление реально
     // есть или движок не запускается. Проверка версии на PyPI кэшируется
@@ -1125,7 +1126,7 @@ class piper_tts extends module
             $out['IMPORT_FAILED'] = $this->e(base64_decode(strtr((string)gr('ifail'), '-_', '+/')) ?: '');
         }
         $out['TAB_HELP'] = ($tab == 'help') ? '1' : '0';
-        $out['VERSION'] = '2027.01.01.7';
+        $out['VERSION'] = '2027.01.01.8';
 
         if ($this->view_mode == 'dict_import') {
             $this->redirect('?action=piper_tts&tab=dict&' . $this->importDict());
@@ -1450,7 +1451,7 @@ class piper_tts extends module
      */
     public static function cleanText($message)
     {
-        return self::stripText(self::preprocessText($message));
+        return PiperStress::apply(self::stripText(self::preprocessText($message)));
     }
 
     /**
@@ -1462,7 +1463,7 @@ class piper_tts extends module
     private static function stripText($text)
     {
         $clean = str_replace(array("\r\n", "\r", "\n", "\t"), ' ', (string)$text);
-        $clean = preg_replace('/[^\p{L}\p{N}\s.,!?;:\x{2013}\x{2014}\x{2019}\x{201C}\x{201D}\x{2026}()-]/u', ' ', $clean);
+        $clean = preg_replace('/[^\p{L}\p{N}\x{0301}\s.,!?;:\x{2013}\x{2014}\x{2019}\x{201C}\x{201D}\x{2026}()-]/u', ' ', $clean);
         $clean = preg_replace('/\s+/u', ' ', $clean);
         return trim($clean);
     }

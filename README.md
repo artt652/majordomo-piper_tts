@@ -168,6 +168,7 @@ sayTo('Текст', 2, 'имя терминала');  // на терминале
 │   │   ├── engine.php         — платформа, загрузка и запуск движка
 │   │   ├── wav.php            — громкость, паузы и склейка WAV без FFmpeg
 │   │   ├── numbers.php        — чтение дат, времени, телефонов, IP и чисел (правила Simkai, PR 3 в golnet1)
+│   │   ├── stress.php         — ударения, которые espeak-ng ставит неверно (список Simkai, PR 3 в golnet1)
 │   │   └── dictionary.php     — словарь и нормализация текста
 │   └── native/sources.tsv     — список файлов движка с sha256
 ├── modules/terminals/tts/

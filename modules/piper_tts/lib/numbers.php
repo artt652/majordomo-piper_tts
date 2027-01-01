@@ -70,7 +70,7 @@ class PiperNumbers
     {
         $units = array('', $feminine ? 'одной' : 'одного', 'двух', 'трёх', 'четырёх', 'пяти', 'шести', 'семи', 'восьми', 'девяти');
         $teens = array('десяти', 'одиннадцати', 'двенадцати', 'тринадцати', 'четырнадцати', 'пятнадцати', 'шестнадцати', 'семнадцати', 'восемнадцати', 'девятнадцати');
-        $tens = array('', '', 'двадцати', 'тридцати', 'сорока', 'пятидесяти');
+        $tens = array('', '', 'двадцати', 'тридцати', 'сорока́', 'пятидесяти');
         if ($n === 0) return $case === 'dat' ? 'нулю' : 'нуля';
         if ($n >= 10 && $n < 20) return $teens[$n - 10];
         $s = trim($tens[(int)($n / 10)] . ' ' . $units[$n % 10]);
@@ -256,9 +256,11 @@ class PiperNumbers
         }, $text);
 
         // Years: "в 2026 году", "2026 года", "2026 год".
-        $text = preg_replace_callback('~(?<![\p{L}\p{N}.,:-])([12]\d{3})\s+(году|года|год)(?![\p{L}\p{N}])~ui', function ($m) {
+        $text = preg_replace_callback('~(?<![\p{L}\p{N}.,:-])(?:(к|по)\s+)?([12]\d{3})\s+(году|года|год)(?![\p{L}\p{N}])~ui', function ($m) {
             $cases = array('году' => 'prep', 'года' => 'gen', 'год' => 'masc');
-            return self::year((int)$m[1], $cases[mb_strtolower($m[2], 'UTF-8')]) . ' ' . $m[2];
+            $case = $cases[mb_strtolower($m[3], 'UTF-8')];
+            if ($m[1] !== '' && $case === 'prep') $case = 'dat';
+            return ($m[1] !== '' ? $m[1] . ' ' : '') . self::year((int)$m[2], $case) . ' ' . $m[3];
         }, $text);
 
         // Time range, then time.

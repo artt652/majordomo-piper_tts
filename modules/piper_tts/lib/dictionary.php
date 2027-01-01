@@ -14,8 +14,8 @@
  *   regex — регулярное выражение PCRE без ограничителей; в замене $1, $2…
  *
  * Без учёта регистра заглавная первая буква найденного переносится на замену:
- * «Портфель» → «П+ортфель». Ударение в замене — как в тексте: «+» перед
- * гласной, одна заглавная гласная или знак ударения (U+0301).
+ * «Портфель» → «П+ортфель». Ударение в замене: «+» перед
+ * гласной или знак ударения (U+0301) после неё.
  *
  * Ни mbstring, ни iconv не нужны.
  */
@@ -100,7 +100,7 @@ class PiperDictionary
     {
         $type = (string)$r['MATCH_TYPE'];
         $pat = (string)$r['PATTERN'];
-        $rep = (string)$r['REPLACEMENT'];
+        $rep = PiperStress::fromPlus((string)$r['REPLACEMENT']);
         $cs = (int)$r['CASE_SENSITIVE'] === 1;
         if (self::validate($type, $pat, $rep) !== null) return null;
         $flags = 'u' . ($cs ? '' : 'i');
