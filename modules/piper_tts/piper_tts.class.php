@@ -19,7 +19,7 @@ class piper_tts extends module
     // Версия правил предобработки текста (cleanText/preprocessText). Входит в
     // ключ кэша озвучки: при правке правил старые WAV перестают
     // переиспользоваться. Увеличивайте при изменениях preprocessText/cleanText.
-    const TEXT_VERSION = '3';
+    const TEXT_VERSION = '4';
 
     // Кнопка «Обновить Piper» показывается только когда обновление реально
     // есть или движок не запускается. Проверка версии на PyPI кэшируется
@@ -1118,7 +1118,7 @@ class piper_tts extends module
             $out['IMPORT_FAILED'] = $this->e(base64_decode(strtr((string)gr('ifail'), '-_', '+/')) ?: '');
         }
         $out['TAB_HELP'] = ($tab == 'help') ? '1' : '0';
-        $out['VERSION'] = '2027.01.01.4';
+        $out['VERSION'] = '2027.01.01.5';
 
         if ($this->view_mode == 'dict_import') {
             $this->redirect('?action=piper_tts&tab=dict&' . $this->importDict());
@@ -1479,14 +1479,11 @@ class piper_tts extends module
     private function requestRemoteSynthesis($text, $path)
     {
         $addr = $this->getRemoteAddr();
-        // Сервер piper1-gpl принимает length_w_scale, а не noise_w: имя noise_w
-        // он молча игнорирует, и ширина фонем оставалась на значении по умолчанию.
+        // Noise settings are not sent: the voice has its own.
         $payload = json_encode(array(
             'text' => $text,
             'voice' => $this->config['MODEL'],
             'length_scale' => (float)$this->config['LENGTH_SCALE'],
-            'noise_scale' => 0.667,
-            'length_w_scale' => 0.8,
         ));
         CreateDir(dirname($path));
         $fp = @fopen($path, 'w');
@@ -2069,7 +2066,6 @@ EOD;
                 ' --model ' . escapeshellarg($model) .
                 ' --length-scale ' . escapeshellarg($ls) .
                 ' --sentence-silence ' . escapeshellarg($ss) .
-                ' --noise-scale 0.667 --noise-w 0.8' .
                 ' --output-file ' . escapeshellarg($path) .
                 ' < ' . escapeshellarg($txt);
             exec($cmd . ' 2>&1', $out, $ret);

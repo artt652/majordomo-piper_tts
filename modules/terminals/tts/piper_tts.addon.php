@@ -129,7 +129,6 @@ class piper_tts_tts extends tts_addon
             ' --model ' . escapeshellarg($cfg['MODEL']) .
             ' --length-scale ' . escapeshellarg($cfg['LENGTH_SCALE']) .
             ' --sentence-silence ' . escapeshellarg($cfg['SENTENCE_SILENCE']) .
-            ' --noise-scale 0.667 --noise-w 0.8' .
             ' --output-file ' . escapeshellarg($wav) . ' < ' . escapeshellarg($txt) . ' 2>&1';
         $rc = $this->run($cmd, $out);
         @unlink($txt);
@@ -147,8 +146,6 @@ class piper_tts_tts extends tts_addon
             'text' => $text,
             'voice' => $cfg['MODEL'],
             'length_scale' => (float)$cfg['LENGTH_SCALE'],
-            'noise_scale' => 0.667,
-            'length_w_scale' => 0.8,
         ));
         $fp = fopen($wav, 'w');
         if (!$fp) return false;
