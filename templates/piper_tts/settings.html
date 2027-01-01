@@ -1,3 +1,11 @@
+<style>
+/* No .checkbox of the theme: themes of MajorDoMo have their own paddings and position for it. An empty control-label keeps the place
+   of the left column: admin.css makes it 240px wide, and an offset in percent did not match it. */
+.form-horizontal .piper-check{padding-top:7px}
+.piper-check label{display:flex;align-items:flex-start;margin:0;padding:0;font-weight:normal;cursor:pointer;line-height:20px}
+.piper-check input[type=checkbox]{position:static;float:none;flex:0 0 auto;width:auto;height:auto;margin:3px 8px 0 0}
+@media (max-width:1199px){.piper-pad{display:none!important} .form-horizontal .piper-check{padding-top:0}}
+</style>
 <form action="?" method="post" enctype="multipart/form-data" name="frmEdit" class="form-horizontal">
  <input type="hidden" name="mode" value="update">
  <input type="hidden" name="tab" value="settings">
@@ -66,23 +74,26 @@
    </div>
   </div>
   <div class="form-group">
-   <div class="col-lg-offset-4 col-lg-6">
-    <div class="checkbox">
+   <label class="control-label col-lg-4 piper-pad"></label>
+   <div class="col-lg-6">
+    <div class="piper-check">
      <label><input type="checkbox" name="use_ffmpeg" value="1" [#USE_FFMPEG#]> <#LANG_PIPER_TTS_USE_FFMPEG#></label>
     </div>
     <span class="help-block"><#LANG_PIPER_TTS_USE_FFMPEG_HINT#></span>
    </div>
   </div>
   <div class="form-group">
-   <div class="col-lg-offset-4 col-lg-6">
-    <div class="checkbox">
+   <label class="control-label col-lg-4 piper-pad"></label>
+   <div class="col-lg-6">
+    <div class="piper-check">
      <label><input type="checkbox" name="use_cache" value="1" [#USE_CACHE#] onchange="document.getElementById('cache_cleanup_wrap').style.display=this.checked?'':'none'"> <#LANG_PIPER_TTS_USE_CACHE#></label>
     </div>
    </div>
   </div>
   <div class="form-group" id="cache_cleanup_wrap"[#if USE_CACHE=""#] style="display:none"[#endif#]>
-   <div class="col-lg-offset-4 col-lg-6">
-    <div class="checkbox">
+   <label class="control-label col-lg-4 piper-pad"></label>
+   <div class="col-lg-6">
+    <div class="piper-check">
      <label><input type="checkbox" name="cache_cleanup" value="1" [#CACHE_CLEANUP#]> <#LANG_PIPER_TTS_CACHE_CLEANUP#></label>
     </div>
    </div>
